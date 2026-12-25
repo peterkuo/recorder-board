@@ -1,0 +1,3330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f6f2e8">
+  <meta name="description" content="Interactive wooden 8-hole soprano recorder fingering chart with Baroque (English) and German switching, WebAudio tone, staff notation, and fingering quiz.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Soprano Recorder Chart">
+  <meta property="og:description" content="Interactive wooden 8-hole soprano recorder fingering chart (C5–D7) with Baroque/German toggle, half-hole support, soft WebAudio tone, and fingering quiz.">
+  <title>Soprano Recorder Chart</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f6f2e8;
+  --surface: #fffdf7;
+  --surface-alt: #efe9dc;
+  --ink: #2c2a24;
+  --ink-muted: #665f52;
+  --accent: #4c6452;
+  --accent-soft: #e2e9e2;
+  --accent-german: #8c5a3c;
+  --accent-german-soft: #f3e4da;
+  --active: var(--accent);
+  --active-soft: var(--accent-soft);
+  --line: #e2dac9;
+  --line-strong: #c9beaa;
+  --hole-ink: #2a251e;
+  --hole-open: #fbf7ed;
+  --warn-ink: #8a4224;
+  --warn-bg: #f7e4da;
+  --ok-ink: #2d5538;
+  --ok-bg: #dff0e2;
+  --radius: 14px;
+  --tap-min: 44px;
+  --top-gap: 32px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(22px, 3.2svh, 40px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+body.sys-german {
+  --active: var(--accent-german);
+  --active-soft: var(--accent-german-soft);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(14px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--bg);
+}
+
+main {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.error-banner {
+  width: min(100%, 66rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #d9b29d;
+}
+.error-banner[hidden] { display: none; }
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+button:hover:not(:disabled), select:hover {
+  border-color: var(--line-strong);
+}
+
+button:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+:focus-visible {
+  outline: 3px solid var(--active);
+  outline-offset: 2px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.brand strong {
+  font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.version-credit {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.version-credit .credit-tail {
+  opacity: 0.82;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  background: var(--surface);
+}
+
+#help {
+  width: 44px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  background: var(--surface-alt);
+}
+
+/* Top control strip */
+.control-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.strip-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  gap: 3px;
+  max-width: 100%;
+}
+
+.seg-btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 0.92rem;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--active);
+  color: #fffdf7;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+/* Main workspace grid */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.side-column, .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+#explorePanel[hidden], #quizPanel[hidden] { display: none; }
+
+/* Wooden Recorder Panel */
+.recorder-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  position: relative;
+}
+
+.recorder-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+#recorderSvg {
+  width: auto;
+  max-width: min(100%, 248px);
+  height: min(63dvh, 520px);
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.guide-label {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.hole-btn {
+  cursor: pointer;
+  outline: none;
+}
+
+.hole-btn:focus-visible .hole-focus {
+  opacity: 1;
+}
+
+.hole-focus {
+  opacity: 0;
+  fill: none;
+  stroke: var(--active);
+  stroke-width: 2.5;
+}
+
+.hole-hit {
+  fill: transparent;
+}
+
+.hole-btn:hover .hole-ring {
+  stroke-width: 2.4;
+}
+
+.hole-diff-ring {
+  fill: none;
+  stroke: #b54524;
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+
+.hole-hint-ring {
+  fill: none;
+  stroke: var(--active);
+  stroke-width: 3;
+}
+
+.hole-num {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: #6a5233;
+  pointer-events: none;
+}
+
+.recorder-footer {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.hole-tip {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  flex: 1 1 140px;
+}
+
+.text-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  border-color: transparent;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Readout Card */
+.readout-card {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.staff-wrap {
+  background: #fdf9ef;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 132px;
+}
+
+.staff-wrap svg {
+  width: 100%;
+  max-width: 176px;
+  height: auto;
+  display: block;
+}
+
+.note-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.note-name {
+  font-size: clamp(2rem, 5vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.1ch;
+}
+
+.note-solfege {
+  font-size: clamp(1.2rem, 3vw, 1.55rem);
+  font-weight: 600;
+  color: var(--active);
+  min-width: 3.4ch;
+}
+
+.note-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot-sep { opacity: 0.55; }
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.badge[hidden] { display: none; }
+
+.badge-diff {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #d9b29d;
+}
+
+.badge-exam {
+  background: var(--active-soft);
+  color: var(--active);
+  border: 1px solid var(--line-strong);
+}
+
+.custom-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--warn-ink);
+}
+.custom-hint[hidden] { display: none; }
+
+.readout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--active);
+  color: #fffdf7;
+  border-color: var(--active);
+  font-weight: 700;
+  padding: 8px 16px;
+}
+
+.primary-btn:hover:not(:disabled) {
+  filter: brightness(0.94);
+  border-color: var(--active);
+}
+
+.chip-btn {
+  background: var(--surface-alt);
+  border-color: var(--line);
+  font-weight: 600;
+  font-size: 0.92rem;
+  padding: 8px 12px;
+}
+
+.step-btn {
+  width: 44px;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+/* Note Picker */
+.picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.picker-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}
+
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 821px) {
+  #naturalKeys {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  #accidentalKeys {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.note-key {
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
+  position: relative;
+}
+
+.note-key.acc-key {
+  background: #f2ece0;
+}
+
+.note-key .k-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-key .k-sol {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.note-key.is-diff::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b54524;
+}
+
+.note-key.is-exam::before {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--active);
+  opacity: 0.55;
+}
+
+.note-key[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--active);
+  color: #fffdf7;
+}
+
+.note-key[aria-pressed="true"] .k-sol {
+  color: #ece8dc;
+}
+
+.note-key[aria-pressed="true"].is-diff::after {
+  background: #ffe0c4;
+}
+
+.note-key[aria-pressed="true"].is-exam::before {
+  background: #fffdf7;
+  opacity: 0.8;
+}
+
+/* Quiz Card */
+.quiz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quiz-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.quiz-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.quiz-range select {
+  font-size: 0.92rem;
+  min-width: 140px;
+}
+
+.score-strip {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.score-chip {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-chip strong {
+  color: var(--ink);
+  font-weight: 700;
+  margin-inline-start: 4px;
+}
+
+.quiz-target {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.quiz-target-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.quiz-prompt {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.quiz-feedback {
+  margin: 0;
+  min-height: 2.6em;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+}
+
+.quiz-feedback.is-ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.quiz-feedback.is-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Toast (non-shifting fixed overlay) */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 10px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #2c2a24;
+  color: #fffdf7;
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+  z-index: 50;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Help dialog */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 31rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop {
+  background: #26241f55;
+}
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+dialog h2 { margin: 0; font-size: 1.25rem; }
+dialog h3 { margin: 1rem 0 0.25rem; font-size: 0.98rem; }
+dialog p { margin: 0.2rem 0 0; font-size: 0.94rem; line-height: 1.55; }
+#close { width: 44px; padding: 0; font-size: 1.4rem; background: var(--surface-alt); }
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  background: var(--surface-alt);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  display: block;
+  margin-top: 1rem;
+  max-width: 100%;
+  background: var(--surface-alt);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+/* History disclosure */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; color: var(--active); }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-muted); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--surface-alt); text-decoration: none; padding: 8px 12px; border-radius: 10px; min-width: 48px; min-height: 44px; border: 1px solid var(--line); }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; }
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.4rem;
+  padding-top: 0.9rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  margin-top: 0.5rem;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--active);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; }
+
+/* Responsive layout for tablets & phones */
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .recorder-panel {
+    padding: 12px;
+  }
+  #recorderSvg {
+    width: min(100%, 212px);
+    height: auto;
+    max-height: none;
+  }
+  .readout-card, .quiz-target {
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .control-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segmented {
+    width: 100%;
+  }
+  .seg-btn {
+    flex: 1 1 0;
+    padding: 6px 8px;
+    font-size: 0.84rem;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .strip-right {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .strip-right .mode-switch {
+    flex: 1 1 auto;
+  }
+  .icon-btn {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+  }
+  .readout-card, .quiz-target {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .staff-wrap {
+    min-height: 112px;
+  }
+  .note-grid {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  }
+  .card {
+    padding: 13px;
+    border-radius: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorNotice">Something unexpected happened.</span>
+    <button id="errorReload" type="button" data-text="errorReload">Reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">Soprano Recorder Chart</strong>
+        <small id="version" class="version-credit" dir="ltr"></small>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="control-strip" aria-label="Controls">
+      <div class="segmented system-switch" role="group" data-aria-label="systemLabel">
+        <button id="sysBaroque" type="button" class="seg-btn" aria-pressed="true" data-text="baroque">Baroque (English · B)</button>
+        <button id="sysGerman" type="button" class="seg-btn" aria-pressed="false" data-text="german">German (G)</button>
+      </div>
+      <div class="strip-right">
+        <div class="segmented mode-switch" role="group" data-aria-label="modeLabel">
+          <button id="modeExplore" type="button" class="seg-btn" aria-pressed="true" data-text="modeExplore">Explore</button>
+          <button id="modeQuiz" type="button" class="seg-btn" aria-pressed="false" data-text="modeQuiz">Quiz</button>
+        </div>
+        <button id="shareBtn" type="button" class="icon-btn" data-aria-label="share">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="2.6"/>
+            <circle cx="6" cy="12" r="2.6"/>
+            <circle cx="18" cy="19" r="2.6"/>
+            <line x1="8.3" y1="10.7" x2="15.7" y2="6.3"/>
+            <line x1="8.3" y1="13.3" x2="15.7" y2="17.7"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+      </div>
+    </nav>
+
+    <section class="workspace" aria-label="Recorder workbench">
+      <div class="card recorder-panel" dir="ltr">
+        <div class="recorder-stage" id="recorderStage">
+          <svg id="recorderSvg" viewBox="0 0 240 580" role="img" aria-label="8-hole wooden soprano recorder">
+            <defs>
+              <linearGradient id="woodBody" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ebd2ab"/>
+                <stop offset="28%" stop-color="#e1bd87"/>
+                <stop offset="72%" stop-color="#c99c63"/>
+                <stop offset="100%" stop-color="#aa7c47"/>
+              </linearGradient>
+              <linearGradient id="woodBeak" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#e6c89c"/>
+                <stop offset="55%" stop-color="#cfa36b"/>
+                <stop offset="100%" stop-color="#a27441"/>
+              </linearGradient>
+              <linearGradient id="ivoryRing" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#fbf7ed"/>
+                <stop offset="50%" stop-color="#efe6d3"/>
+                <stop offset="100%" stop-color="#d5c8ad"/>
+              </linearGradient>
+              <clipPath id="clipBody">
+                <path d="M104 42 C104 20 156 20 156 42 L160 112 L156 122 L155 496 L160 518 C161 530 158 544 148 548 L112 548 C102 544 99 530 100 518 L105 496 L104 122 L100 112 Z"/>
+              </clipPath>
+              <filter id="softShadow" x="-15%" y="-5%" width="130%" height="112%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#4e3d24" flood-opacity="0.16"/>
+              </filter>
+            </defs>
+
+            <!-- Hand grouping brackets -->
+            <g class="hand-guides" aria-hidden="true">
+              <path d="M174 180 L182 180 L182 304 L174 304" fill="none" stroke="#9e927c" stroke-width="1.3"/>
+              <text id="labelLeftHand" x="190" y="246" class="guide-label" font-size="11.5" fill="#665f52">Left</text>
+              <path d="M174 328 L182 328 L182 504 L174 504" fill="none" stroke="#9e927c" stroke-width="1.3"/>
+              <text id="labelRightHand" x="190" y="420" class="guide-label" font-size="11.5" fill="#665f52">Right</text>
+            </g>
+
+            <!-- Back thumb hole callout -->
+            <g class="thumb-callout" aria-hidden="true">
+              <line x1="78" y1="156" x2="104" y2="156" stroke="#8a7c66" stroke-width="1.3" stroke-dasharray="3 3"/>
+              <text id="labelBackThumb" x="50" y="122" text-anchor="middle" class="guide-label" font-size="11" fill="#665f52">Back · 0</text>
+            </g>
+
+            <!-- Wooden recorder silhouette -->
+            <g filter="url(#softShadow)">
+              <path d="M104 42 C104 20 156 20 156 42 L160 112 L156 122 L155 496 L160 518 C161 530 158 544 148 548 L112 548 C102 544 99 530 100 518 L105 496 L104 122 L100 112 Z" fill="url(#woodBody)" stroke="#8c6234" stroke-width="1.4"/>
+              <!-- Subtle wood grain lines -->
+              <g clip-path="url(#clipBody)" opacity="0.22" stroke="#7d5428" stroke-width="0.9" fill="none">
+                <path d="M114 30 C112 160 117 310 113 546"/>
+                <path d="M124 28 C126 190 121 340 125 546"/>
+                <path d="M137 28 C139 170 134 360 138 546"/>
+                <path d="M147 34 C145 200 149 380 146 546"/>
+              </g>
+              <!-- Specular highlight -->
+              <rect x="111" y="42" width="7" height="494" rx="3.5" fill="#fff7e6" opacity="0.26"/>
+              <!-- Windway tip -->
+              <ellipse cx="130" cy="27" rx="14" ry="4.5" fill="#4f3720"/>
+              <!-- Labium (window) -->
+              <rect x="118" y="84" width="24" height="24" rx="3" fill="#4b341d" stroke="#855a2e" stroke-width="1"/>
+              <path d="M119 98 L141 98 L142 108 L118 108 Z" fill="#b48349"/>
+              <line x1="118" y1="98" x2="142" y2="98" stroke="#2c1d10" stroke-width="1.2"/>
+              <!-- Joint rings -->
+              <rect x="102" y="118" width="56" height="9" rx="3" fill="url(#ivoryRing)" stroke="#9a8b72" stroke-width="0.9"/>
+              <rect x="103" y="460" width="54" height="8" rx="3" fill="url(#ivoryRing)" stroke="#9a8b72" stroke-width="0.9"/>
+              <!-- Bore bottom shadow -->
+              <rect x="110" y="542" width="40" height="6" rx="3" fill="#714c27" opacity="0.45"/>
+            </g>
+
+            <!-- System stamp on headjoint -->
+            <text id="recorderStamp" x="130" y="154" text-anchor="middle" font-size="13" font-weight="700" fill="#5e4120" opacity="0.82">B</text>
+
+            <!-- Interactive holes layer rendered by app.js -->
+            <g id="holesLayer"></g>
+          </svg>
+        </div>
+
+        <div class="recorder-footer">
+          <p class="hole-tip" data-text="holeTip">Tap holes to play. Holes 0, 6 &amp; 7 cycle open → closed → half.</p>
+          <button id="clearHolesBtn" type="button" class="text-btn" data-text="clearHoles">All open</button>
+        </div>
+      </div>
+
+      <div class="side-column">
+        <!-- Explore panel -->
+        <div id="explorePanel" class="stack">
+          <div class="card readout-card">
+            <div class="staff-wrap" dir="ltr">
+              <svg id="staffSvg" viewBox="0 0 180 132" role="img" aria-label="Treble staff"></svg>
+            </div>
+            <div class="note-readout">
+              <div class="note-head">
+                <span id="noteName" class="note-name" dir="ltr">F5</span>
+                <span id="noteSolfege" class="note-solfege">Fa</span>
+              </div>
+              <div class="note-sub">
+                <span id="noteWritten" class="note-meta" dir="ltr">Written F4</span>
+                <span class="dot-sep" aria-hidden="true">·</span>
+                <span id="noteFreq" class="note-freq" dir="ltr">698 Hz</span>
+              </div>
+              <div class="badge-row">
+                <span id="diffBadge" class="badge badge-diff" data-text="diffBadge" hidden>Baroque ≠ German</span>
+                <span id="examBadge" class="badge badge-exam" data-text="examMark" hidden>Common exam note</span>
+              </div>
+              <p id="customHint" class="custom-hint" data-text="customHint" hidden>No standard C5–D7 match. Adjust holes to match a note.</p>
+              <div class="readout-actions">
+                <button id="playBtn" type="button" class="primary-btn">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                    <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
+                  </svg>
+                  <span data-text="play">Play tone</span>
+                </button>
+                <button id="enharmonicBtn" type="button" class="chip-btn" data-aria-label="enharmonicToggle">♯ / ♭</button>
+                <button id="prevNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="prevNote">‹</button>
+                <button id="nextNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="nextNote">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card picker-card">
+            <div class="picker-group">
+              <div class="picker-title" data-text="naturalNotes">Natural notes</div>
+              <div id="naturalKeys" class="note-grid" dir="ltr"></div>
+            </div>
+            <div class="picker-group">
+              <div class="picker-title" data-text="accidentalNotes">Sharps &amp; flats</div>
+              <div id="accidentalKeys" class="note-grid" dir="ltr"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz panel -->
+        <div id="quizPanel" class="card quiz-card" hidden>
+          <div class="quiz-top">
+            <label class="quiz-range">
+              <span data-text="quizPoolLabel">Range</span>
+              <select id="quizPool">
+                <option value="basic" data-text="quizBasic">Basic (C5–D6)</option>
+                <option value="exam" data-text="quizExam">Exam (F, ♯F, ♭B…)</option>
+                <option value="all" data-text="quizAll">Full (C5–D7)</option>
+              </select>
+            </label>
+            <div class="score-strip" dir="ltr">
+              <span class="score-chip"><span data-text="quizStreak">Streak</span> <strong id="quizStreakNum">0</strong></span>
+              <span class="score-chip"><span data-text="quizBest">Best</span> <strong id="quizBestNum">0</strong></span>
+            </div>
+          </div>
+
+          <div class="quiz-target">
+            <div class="staff-wrap" dir="ltr">
+              <svg id="quizStaffSvg" viewBox="0 0 180 132" role="img" aria-label="Quiz note staff"></svg>
+            </div>
+            <div class="quiz-target-info">
+              <p class="quiz-prompt" data-text="quizPrompt">Cover the holes for:</p>
+              <div class="note-head">
+                <span id="quizNoteName" class="note-name" dir="ltr">F5</span>
+                <span id="quizSolfege" class="note-solfege">Fa</span>
+              </div>
+              <span id="quizWritten" class="note-meta" dir="ltr">Written F4</span>
+              <span id="quizDiffBadge" class="badge badge-diff" data-text="diffBadge" hidden>Baroque ≠ German</span>
+            </div>
+          </div>
+
+          <p id="quizFeedback" class="quiz-feedback" role="status" aria-live="polite"></p>
+
+          <div class="quiz-actions">
+            <button id="quizCheckBtn" type="button" class="primary-btn" data-text="quizCheck">Check</button>
+            <button id="quizHintBtn" type="button" class="chip-btn" data-text="quizHint">Hint</button>
+            <button id="quizListenBtn" type="button" class="chip-btn" data-text="quizListen">Hear note</button>
+            <button id="quizNextBtn" type="button" class="chip-btn" data-text="quizNext">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <div class="help-body">
+      <h3 data-text="helpIntroTitle">Check your recorder stamp</h3>
+      <p data-rich="helpIntro"></p>
+      <h3 data-text="helpUseTitle">How to practice</h3>
+      <p data-rich="helpUse"></p>
+      <h3 data-text="helpNotationTitle">Staff notation note</h3>
+      <p data-rich="helpNotation"></p>
+      <h3 data-text="helpAudioTitle">Audio &amp; shortcuts</h3>
+      <p data-rich="helpAudio"></p>
+      <h3 data-text="helpPrivacyTitle">Offline &amp; privacy</h3>
+      <p data-rich="helpPrivacy"></p>
+    </div>
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" data-text="otherApps" target="_blank" rel="noopener noreferrer">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=recorder-board&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Soprano Recorder Chart",
+    "appDesc": "Interactive wooden 8-hole soprano recorder fingering chart with Baroque (English) and German switching, WebAudio tone, staff notation, and fingering quiz.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "systemLabel": "Fingering system",
+    "baroque": "Baroque (English · B)",
+    "german": "German (G)",
+    "modeLabel": "Mode",
+    "modeExplore": "Explore",
+    "modeQuiz": "Quiz",
+    "share": "Share",
+    "copied": "Link copied",
+    "copyFailed": "Copy failed",
+    "backThumb": "Back · 0",
+    "leftHand": "Left",
+    "rightHand": "Right",
+    "holeStateOpen": "open",
+    "holeStateClosed": "closed",
+    "holeStateHalf": "half",
+    "holeTip": "Tap holes to play. Holes 0, 6 & 7 cycle open → closed → half.",
+    "play": "Play tone",
+    "prevNote": "Previous note",
+    "nextNote": "Next note",
+    "clearHoles": "All open",
+    "enharmonicToggle": "♯ / ♭ spelling",
+    "writtenPrefix": "Written",
+    "soundingPrefix": "Sounding",
+    "diffBadge": "Baroque ≠ German",
+    "customFingering": "Custom fingering",
+    "customHint": "No standard C5–D7 match. Adjust holes to match a note.",
+    "naturalNotes": "Natural notes",
+    "accidentalNotes": "Sharps & flats",
+    "examMark": "Common exam note",
+    "quizPoolLabel": "Range",
+    "quizBasic": "Basic (C5–D6)",
+    "quizExam": "Exam (F, ♯F, ♭B…)",
+    "quizAll": "Full (C5–D7)",
+    "quizPrompt": "Cover the holes for:",
+    "quizCheck": "Check",
+    "quizHint": "Hint",
+    "quizListen": "Hear note",
+    "quizNext": "Next",
+    "quizStreak": "Streak",
+    "quizBest": "Best",
+    "quizCorrect": "Correct!",
+    "quizTryAgain": "Adjust highlighted holes:",
+    "quizHoleClose": "close",
+    "quizHoleOpen": "open",
+    "quizHoleHalf": "half",
+    "quizHintDone": "All holes revealed.",
+    "quizHintMsg": "Check hole {n}: {action}",
+    "helpIntroTitle": "Check your recorder stamp",
+    "helpIntro": "Look at the back near the thumb hole: <strong>B</strong> means <strong>Baroque (English)</strong> fingering; <strong>G</strong> means <strong>German</strong> fingering. The two systems differ on <strong>F and F♯</strong>.",
+    "helpUseTitle": "How to practice",
+    "helpUse": "Tap any note button (<strong>C5–D7</strong>) to hear a soft synthesized recorder tone, view the fingering, and see the treble staff. You can also tap the <strong>wooden holes directly</strong> — holes <strong>0, 6, and 7</strong> support <strong>half-hole</strong> fingering.",
+    "helpNotationTitle": "Staff notation note",
+    "helpNotation": "Soprano recorders are transposed an octave up: written <strong>C4 (below the staff)</strong> sounds as <strong>C5</strong>. Use the <strong>♯ / ♭</strong> button to switch spellings such as A♯ / B♭.",
+    "helpAudioTitle": "Audio & shortcuts",
+    "helpAudio": "Sound is generated locally with WebAudio (turn off phone silent mode to hear it). On a keyboard: <strong>← / →</strong> changes notes, <strong>Space</strong> plays the tone, <strong>?</strong> opens help, and <strong>Esc</strong> closes dialogs.",
+    "helpPrivacyTitle": "Offline & privacy",
+    "helpPrivacy": "All tone synthesis, quiz records, and settings stay on your device. Works completely offline after loading or via the downloadable single HTML file.",
+    "otherApps": "More apps by TaiOne ↗",
+    "errorNotice": "Something unexpected happened.",
+    "errorReload": "Reload"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "高音直笛指法板",
+    "appDesc": "台灣國小三～六年級音樂課必備。清爽原木 8 孔高音直笛，支援巴洛克式（英式）／德式切換、全按／半按孔、柔和直笛合成音、五線譜唱名與出題按孔練習。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "systemLabel": "指法制式",
+    "baroque": "巴洛克式（英式 · B）",
+    "german": "德式（G）",
+    "modeLabel": "模式",
+    "modeExplore": "自由探索",
+    "modeQuiz": "出題按孔",
+    "share": "分享",
+    "copied": "已複製連結",
+    "copyFailed": "複製失敗",
+    "backThumb": "背 · 0",
+    "leftHand": "左手",
+    "rightHand": "右手",
+    "holeStateOpen": "全開",
+    "holeStateClosed": "全按",
+    "holeStateHalf": "半按",
+    "holeTip": "直接點指孔可切換並吹奏；0、6、7 孔支援「全開 → 全按 → 半按」。",
+    "play": "吹奏",
+    "prevNote": "上一音",
+    "nextNote": "下一音",
+    "clearHoles": "全部放開",
+    "enharmonicToggle": "♯ / ♭ 記法",
+    "writtenPrefix": "課本記譜",
+    "soundingPrefix": "實音",
+    "diffBadge": "兩制式指法不同",
+    "customFingering": "非標準指法",
+    "customHint": "目前按法不在標準 C5–D7 表內，請調整指孔看看。",
+    "naturalNotes": "自然音（白鍵）",
+    "accidentalNotes": "升降音（高頻考音）",
+    "examMark": "國小常見考音",
+    "quizPoolLabel": "出題範圍",
+    "quizBasic": "基礎自然音（C5–D6）",
+    "quizExam": "考音特訓（F、♯F、♭B…）",
+    "quizAll": "全音域（C5–D7）",
+    "quizPrompt": "請按出這個音的指法：",
+    "quizCheck": "檢查答案",
+    "quizHint": "提示一孔",
+    "quizListen": "聽題目音",
+    "quizNext": "下一題",
+    "quizStreak": "連對",
+    "quizBest": "最高",
+    "quizCorrect": "答對了！",
+    "quizTryAgain": "再調整標示的孔位：",
+    "quizHoleClose": "請全按",
+    "quizHoleOpen": "請放開",
+    "quizHoleHalf": "請半按",
+    "quizHintDone": "所有需調整的孔位都已提示。",
+    "quizHintMsg": "提示第 {n} 孔：{action}",
+    "helpIntroTitle": "先看笛子背面英文字母（避免教錯）",
+    "helpIntro": "翻到直笛背面拇指孔附近：標示 <strong>B</strong> 代表<strong>巴洛克式（英式）</strong>，標示 <strong>G</strong> 代表<strong>德式</strong>。兩者最大的差別在 <strong>F（Fa）與 ♯F（升 Fa）</strong>，吹奏前請先確認學校規定。",
+    "helpUseTitle": "怎麼練習與半按孔",
+    "helpUse": "點選音名（<strong>C5–D7</strong>，含 ♯F、♭B 等考音）即可同步顯示五線譜、唱名並合成柔和直笛音。也可以直接點擊<strong>原木直笛指孔</strong>反查音名；<strong>0（背面拇指孔）與 6、7 雙孔</strong>可循環切換<strong>全開／全按／半按</strong>。",
+    "helpNotationTitle": "五線譜記譜說明",
+    "helpNotation": "高音直笛屬於移調高八度樂器，台灣國小課本將低音 Do 畫在<strong>下加一線（記譜 C4）</strong>，實際發出的音高為 <strong>C5</strong>。點擊 <strong>♯ / ♭</strong> 可切換異名同音寫法（例如 ♯A ↔ ♭B）。",
+    "helpAudioTitle": "聲音提醒與快捷鍵",
+    "helpAudio": "音色由本機 WebAudio 即時合成（手機請關閉靜音側鍵才聽得到聲音）。電腦鍵盤支援 <strong>← / →</strong> 切換音高、<strong>空白鍵</strong>吹奏、<strong>?</strong> 開說明、<strong>Esc</strong> 關視窗。",
+    "helpPrivacyTitle": "離線與隱私",
+    "helpPrivacy": "所有音色合成、練習紀錄與偏好設定都只保存在你的裝置裡，不需登入、零上傳。下載單檔 HTML 後完全斷網也能安心練習。",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "errorNotice": "發生未預期的錯誤。",
+    "errorReload": "重新載入"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "高音竖笛指法板",
+    "appDesc": "清爽原木 8 孔高音竖笛指法表，支持巴洛克式（英式）／德式切换、全按／半按孔、柔和竖笛合成音、五线谱唱名与出题按孔练习。",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "systemLabel": "指法制式",
+    "baroque": "巴洛克式（英式 · B）",
+    "german": "德式（G）",
+    "modeLabel": "模式",
+    "modeExplore": "自由探索",
+    "modeQuiz": "出题按孔",
+    "share": "分享",
+    "copied": "已复制链接",
+    "copyFailed": "复制失败",
+    "backThumb": "背 · 0",
+    "leftHand": "左手",
+    "rightHand": "右手",
+    "holeStateOpen": "全开",
+    "holeStateClosed": "全按",
+    "holeStateHalf": "半按",
+    "holeTip": "直接点指孔可切换并吹奏；0、6、7 孔支持“全开 → 全按 → 半按”。",
+    "play": "吹奏",
+    "prevNote": "上一音",
+    "nextNote": "下一音",
+    "clearHoles": "全部放开",
+    "enharmonicToggle": "♯ / ♭ 记法",
+    "writtenPrefix": "记谱",
+    "soundingPrefix": "实音",
+    "diffBadge": "两种制式指法不同",
+    "customFingering": "非标准指法",
+    "customHint": "当前按法不在标准 C5–D7 表内，请调整指孔。",
+    "naturalNotes": "自然音",
+    "accidentalNotes": "升降音",
+    "examMark": "常见考音",
+    "quizPoolLabel": "出题范围",
+    "quizBasic": "基础自然音（C5–D6）",
+    "quizExam": "考音特训（F、♯F、♭B…）",
+    "quizAll": "全音域（C5–D7）",
+    "quizPrompt": "请按出这个音的指法：",
+    "quizCheck": "检查答案",
+    "quizHint": "提示一孔",
+    "quizListen": "听题目音",
+    "quizNext": "下一题",
+    "quizStreak": "连对",
+    "quizBest": "最高",
+    "quizCorrect": "答对了！",
+    "quizTryAgain": "请调整标示的孔位：",
+    "quizHoleClose": "请全按",
+    "quizHoleOpen": "请放开",
+    "quizHoleHalf": "请半按",
+    "quizHintDone": "所有需调整的孔位都已提示。",
+    "quizHintMsg": "提示第 {n} 孔：{action}",
+    "helpIntroTitle": "先看竖笛背面的英文字母",
+    "helpIntro": "翻到竖笛背面拇指孔附近：标示 <strong>B</strong> 代表<strong>巴洛克式（英式）</strong>，标示 <strong>G</strong> 代表<strong>德式</strong>。两者在 <strong>F 与 ♯F</strong> 上指法不同。",
+    "helpUseTitle": "怎么练习",
+    "helpUse": "点选音名（<strong>C5–D7</strong>）可听柔和竖笛合成音并同步五线谱与指法。直接点击<strong>指孔</strong>也可反查音名，<strong>0、6、7 孔</strong>支持<strong>半按</strong>。",
+    "helpNotationTitle": "五线谱记谱说明",
+    "helpNotation": "高音竖笛实音比记谱高八度，记谱 <strong>C4</strong> 对应实音 <strong>C5</strong>。点 <strong>♯ / ♭</strong> 可切换等音写法。",
+    "helpAudioTitle": "声音与快捷键",
+    "helpAudio": "声音由本机 WebAudio 合成（手机请关闭静音）。键盘支持 <strong>← / →</strong>、<strong>空格</strong>吹奏、<strong>?</strong> 帮助、<strong>Esc</strong> 关闭。",
+    "helpPrivacyTitle": "离线与隐私",
+    "helpPrivacy": "所有数据均保存在本地，离线可用。",
+    "otherApps": "查看 TaiOne 的其他应用 ↗",
+    "errorNotice": "发生意外错误。",
+    "errorReload": "重新加载"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "ソプラノリコーダー運指表",
+    "appDesc": "バロック式（B）／ジャーマン式（G）を切り替えできるソプラノリコーダー運指表。五線譜・階名・合成音・クイズ付き。",
+    "pastTitle": "バージョン履歴", "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く", "savePast": "ダウンロード", "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…", "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語", "auto": "自動", "help": "使い方", "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト", "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール", "checking": "確認中…",
+    "latest": "最新のバージョンです。", "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "systemLabel": "運指方式", "baroque": "バロック式（英式 · B）", "german": "ジャーマン式（G）",
+    "modeLabel": "モード", "modeExplore": "自由練習", "modeQuiz": "クイズ",
+    "share": "共有", "copied": "リンクをコピーしました", "copyFailed": "コピーできませんでした",
+    "backThumb": "裏 · 0", "leftHand": "左手", "rightHand": "右手",
+    "holeStateOpen": "開く", "holeStateClosed": "閉じる", "holeStateHalf": "サミング",
+    "holeTip": "穴をタップして演奏。0・6・7 番は 開→閉→半押し に切り替わります。",
+    "play": "音を鳴らす", "prevNote": "前の音", "nextNote": "次の音", "clearHoles": "すべて開く",
+    "enharmonicToggle": "♯ / ♭ 表記", "writtenPrefix": "記譜", "soundingPrefix": "実音",
+    "diffBadge": "方式で運指が異なります", "customFingering": "標準外の運指",
+    "customHint": "標準の C5〜D7 に一致する運指がありません。",
+    "naturalNotes": "幹音（白鍵）", "accidentalNotes": "派生音（♯・♭）", "examMark": "よく出る音",
+    "quizPoolLabel": "出題範囲", "quizBasic": "基本（C5–D6）", "quizExam": "重要音（F・♯F・♭B）", "quizAll": "全音域（C5–D7）",
+    "quizPrompt": "次の音の穴を押さえてください：", "quizCheck": "答え合わせ", "quizHint": "ヒント",
+    "quizListen": "音を聞く", "quizNext": "次の問題", "quizStreak": "連続正解", "quizBest": "最高",
+    "quizCorrect": "正解！", "quizTryAgain": "印の穴を調整してください：",
+    "quizHoleClose": "閉じる", "quizHoleOpen": "開く", "quizHoleHalf": "半押し",
+    "quizHintDone": "すべてのヒントを表示しました。", "quizHintMsg": "{n} 番の穴：{action}",
+    "helpIntroTitle": "本体の刻印を確認",
+    "helpIntro": "裏側の親指穴付近の <strong>B</strong> は<strong>バロック式</strong>、<strong>G</strong> は<strong>ジャーマン式</strong>です。特に <strong>F と ♯F</strong> が異なります。",
+    "helpUseTitle": "練習方法",
+    "helpUse": "音名ボタン（<strong>C5〜D7</strong>）または木目の<strong>指孔</strong>をタップして確認できます。<strong>0・6・7 番</strong>は半押し対応です。",
+    "helpNotationTitle": "楽譜について",
+    "helpNotation": "ソプラノリコーダーは実音が記譜より 1 オクターブ高く響きます（記譜 <strong>C4</strong>＝実音 <strong>C5</strong>）。",
+    "helpAudioTitle": "音とショートカット",
+    "helpAudio": "音は WebAudio でローカル合成されます。<strong>← / →</strong> で音変更、<strong>Space</strong> で演奏。",
+    "helpPrivacyTitle": "オフラインとプライバシー",
+    "helpPrivacy": "設定や記録は端末内のみに保存され、オフラインで動作します。",
+    "otherApps": "TaiOne の他のアプリを見る ↗", "errorNotice": "予期しないエラーが発生しました。", "errorReload": "再読み込み"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "소프라노 리코더 운지표",
+    "appDesc": "바로크식(영국식 B)과 독일식(G) 운지법을 전환하며 소리, 오선보, 반막음, 퀴즈로 연습하는 리코더 운지표입니다.",
+    "pastTitle": "버전 기록", "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기", "savePast": "다운로드", "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…", "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어", "auto": "자동", "help": "도움말", "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청", "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치", "checking": "확인 중…",
+    "latest": "최신 버전입니다.", "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "systemLabel": "운지 방식", "baroque": "바로크식 (영국식 · B)", "german": "독일식 (G)",
+    "modeLabel": "모드", "modeExplore": "탐색", "modeQuiz": "퀴즈",
+    "share": "공유", "copied": "링크 복사됨", "copyFailed": "복사 실패",
+    "backThumb": "뒤 · 0", "leftHand": "왼손", "rightHand": "오른손",
+    "holeStateOpen": "열기", "holeStateClosed": "막기", "holeStateHalf": "반막음",
+    "holeTip": "구멍을 눌러 확인하세요. 0, 6, 7번은 열기→막기→반막음 순환입니다.",
+    "play": "소리 듣기", "prevNote": "이전 음", "nextNote": "다음 음", "clearHoles": "모두 열기",
+    "enharmonicToggle": "♯ / ♭ 표기", "writtenPrefix": "기보음", "soundingPrefix": "실음",
+    "diffBadge": "바로크 ≠ 독일식", "customFingering": "비표준 운지",
+    "customHint": "표준 C5–D7 운지와 일치하지 않습니다.",
+    "naturalNotes": "자연음", "accidentalNotes": "올림/내림음", "examMark": "자주 나오는 음",
+    "quizPoolLabel": "범위", "quizBasic": "기초 (C5–D6)", "quizExam": "핵심음 (F, ♯F, ♭B)", "quizAll": "전체 (C5–D7)",
+    "quizPrompt": "이 음의 구멍을 막아 보세요:", "quizCheck": "확인", "quizHint": "힌트",
+    "quizListen": "음 듣기", "quizNext": "다음", "quizStreak": "연속", "quizBest": "최고",
+    "quizCorrect": "정답입니다!", "quizTryAgain": "표시된 구멍을 조정하세요:",
+    "quizHoleClose": "막기", "quizHoleOpen": "열기", "quizHoleHalf": "반막음",
+    "quizHintDone": "모든 힌트를 표시했습니다.", "quizHintMsg": "{n}번 구멍: {action}",
+    "helpIntroTitle": "리코더 뒷면 표시 확인",
+    "helpIntro": "뒷면 엄지 구멍 근처의 <strong>B</strong>는 <strong>바로크식</strong>, <strong>G</strong>는 <strong>독일식</strong>입니다. <strong>F와 ♯F</strong> 운지가 다릅니다.",
+    "helpUseTitle": "연습 방법",
+    "helpUse": "음 버튼(<strong>C5–D7</strong>)이나 <strong>구멍</strong>을 눌러 확인하세요. <strong>0, 6, 7번</strong>은 반막음을 지원합니다.",
+    "helpNotationTitle": "오선보 안내",
+    "helpNotation": "소프라노 리코더는 기보음보다 한 옥타브 높게 소리 납니다(기보 <strong>C4</strong> = 실음 <strong>C5</strong>).",
+    "helpAudioTitle": "소리 및 단축키",
+    "helpAudio": "WebAudio로 기기에서 소리를 생성합니다. <strong>← / →</strong> 음 이동, <strong>Space</strong> 소리 재생.",
+    "helpPrivacyTitle": "오프라인 및 개인정보",
+    "helpPrivacy": "모든 설정과 기록은 기기에만 저장됩니다.",
+    "otherApps": "TaiOne의 다른 앱 보기 ↗", "errorNotice": "예기치 않은 오류가 발생했습니다.", "errorReload": "새로고침"
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Flauta dulce soprano",
+    "appDesc": "Tabla interactiva de digitaciones para flauta dulce soprano (barroca y alemana) con sonido suave, pentagrama y práctica.",
+    "pastTitle": "Historial de versiones", "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir", "savePast": "Descargar", "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…", "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma", "auto": "Automático", "help": "Ayuda", "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea", "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones", "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.", "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "systemLabel": "Digitación", "baroque": "Barroca (inglesa · B)", "german": "Alemana (G)",
+    "modeLabel": "Modo", "modeExplore": "Explorar", "modeQuiz": "Práctica",
+    "share": "Compartir", "copied": "Enlace copiado", "copyFailed": "Error al copiar",
+    "backThumb": "Atrás · 0", "leftHand": "Izq.", "rightHand": "Der.",
+    "holeStateOpen": "abierto", "holeStateClosed": "tapado", "holeStateHalf": "medio",
+    "holeTip": "Toca los agujeros. Los 0, 6 y 7 alternan abierto → tapado → medio.",
+    "play": "Sonar", "prevNote": "Nota anterior", "nextNote": "Nota siguiente", "clearHoles": "Abrir todos",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Escrita", "soundingPrefix": "Real",
+    "diffBadge": "Barroca ≠ Alemana", "customFingering": "Digitación libre",
+    "customHint": "No coincide con una nota estándar C5–D7.",
+    "naturalNotes": "Notas naturales", "accidentalNotes": "Sostenidos y bemoles", "examMark": "Nota frecuente",
+    "quizPoolLabel": "Rango", "quizBasic": "Básico (C5–D6)", "quizExam": "Clave (F, ♯F, ♭B)", "quizAll": "Todo (C5–D7)",
+    "quizPrompt": "Coloca los dedos para:", "quizCheck": "Comprobar", "quizHint": "Pista",
+    "quizListen": "Escuchar", "quizNext": "Siguiente", "quizStreak": "Racha", "quizBest": "Mejor",
+    "quizCorrect": "¡Correcto!", "quizTryAgain": "Ajusta los agujeros marcados:",
+    "quizHoleClose": "tapar", "quizHoleOpen": "abrir", "quizHoleHalf": "medio",
+    "quizHintDone": "Todas las pistas mostradas.", "quizHintMsg": "Agujero {n}: {action}",
+    "helpIntroTitle": "Revisa la marca trasera",
+    "helpIntro": "En la parte trasera: <strong>B</strong> indica digitación <strong>barroca</strong> y <strong>G</strong> indica <strong>alemana</strong>. Cambian en <strong>F y ♯F</strong>.",
+    "helpUseTitle": "Cómo practicar",
+    "helpUse": "Toca notas (<strong>C5–D7</strong>) o los <strong>agujeros</strong> directamente. Los agujeros <strong>0, 6 y 7</strong> permiten medio agujero.",
+    "helpNotationTitle": "Notación en pentagrama",
+    "helpNotation": "La flauta soprano suena una octava arriba: <strong>C4 escrito</strong> suena <strong>C5</strong>.",
+    "helpAudioTitle": "Audio y atajos",
+    "helpAudio": "Sonido local WebAudio. Usa <strong>← / →</strong> para notas y <strong>Espacio</strong> para sonar.",
+    "helpPrivacyTitle": "Sin conexión y privacidad",
+    "helpPrivacy": "Todos los datos permanecen en tu dispositivo.",
+    "otherApps": "Más apps de TaiOne ↗", "errorNotice": "Ocurrió un error inesperado.", "errorReload": "Recargar"
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Flauta doce soprano",
+    "appDesc": "Tabela interativa de dedilhado para flauta doce soprano (barroca e germânica) com som, pauta e exercícios.",
+    "pastTitle": "Histórico de versões", "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir", "savePast": "Baixar", "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…", "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma", "auto": "Automático", "help": "Ajuda", "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia", "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações", "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.", "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "systemLabel": "Sistema", "baroque": "Barroco (inglês · B)", "german": "Germânico (G)",
+    "modeLabel": "Modo", "modeExplore": "Explorar", "modeQuiz": "Quiz",
+    "share": "Compartilhar", "copied": "Link copiado", "copyFailed": "Falha ao copiar",
+    "backThumb": "Trás · 0", "leftHand": "Esq.", "rightHand": "Dir.",
+    "holeStateOpen": "aberto", "holeStateClosed": "fechado", "holeStateHalf": "meio",
+    "holeTip": "Toque nos furos. Os furos 0, 6 e 7 alternam aberto → fechado → meio.",
+    "play": "Tocar", "prevNote": "Anterior", "nextNote": "Próxima", "clearHoles": "Abrir todos",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Escrita", "soundingPrefix": "Real",
+    "diffBadge": "Barroco ≠ Germânico", "customFingering": "Dedilhado livre",
+    "customHint": "Não corresponde a uma nota padrão C5–D7.",
+    "naturalNotes": "Notas naturais", "accidentalNotes": "Acidentes", "examMark": "Nota frequente",
+    "quizPoolLabel": "Nível", "quizBasic": "Básico (C5–D6)", "quizExam": "Chave (F, ♯F, ♭B)", "quizAll": "Completo (C5–D7)",
+    "quizPrompt": "Faça o dedilhado de:", "quizCheck": "Verificar", "quizHint": "Dica",
+    "quizListen": "Ouvir", "quizNext": "Próxima", "quizStreak": "Sequência", "quizBest": "Recorde",
+    "quizCorrect": "Correto!", "quizTryAgain": "Ajuste os furos destacados:",
+    "quizHoleClose": "fechar", "quizHoleOpen": "abrir", "quizHoleHalf": "meio",
+    "quizHintDone": "Todas as dicas exibidas.", "quizHintMsg": "Furo {n}: {action}",
+    "helpIntroTitle": "Verifique a letra atrás",
+    "helpIntro": "Atrás do furo do polegar: <strong>B</strong> é <strong>barroco</strong> e <strong>G</strong> é <strong>germânico</strong>. Eles diferem em <strong>F e ♯F</strong>.",
+    "helpUseTitle": "Como praticar",
+    "helpUse": "Toque nas notas (<strong>C5–D7</strong>) ou nos <strong>furos</strong>. Os furos <strong>0, 6 e 7</strong> aceitam meio furo.",
+    "helpNotationTitle": "Notação musical",
+    "helpNotation": "A flauta soprano soa uma oitava acima da escrita (<strong>C4 escrito</strong> = <strong>C5 real</strong>).",
+    "helpAudioTitle": "Áudio e atalhos",
+    "helpAudio": "Som gerado via WebAudio local. Use <strong>← / →</strong> e <strong>Espaço</strong>.",
+    "helpPrivacyTitle": "Offline e privacidade",
+    "helpPrivacy": "Todos os dados ficam apenas no seu aparelho.",
+    "otherApps": "Mais apps de TaiOne ↗", "errorNotice": "Ocorreu um erro inesperado.", "errorReload": "Recarregar"
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Flûte à bec soprano",
+    "appDesc": "Tableau interactif de doigtés pour flûte à bec soprano (baroque et allemand) avec son doux, portée et quiz.",
+    "pastTitle": "Historique des versions", "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir", "savePast": "Télécharger", "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…", "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue", "auto": "Automatique", "help": "Aide", "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée", "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour", "checking": "Vérification…",
+    "latest": "La version est à jour.", "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "systemLabel": "Doigté", "baroque": "Baroque (anglais · B)", "german": "Allemand (G)",
+    "modeLabel": "Mode", "modeExplore": "Explorer", "modeQuiz": "Quiz",
+    "share": "Partager", "copied": "Lien copié", "copyFailed": "Copie impossible",
+    "backThumb": "Dos · 0", "leftHand": "Gauche", "rightHand": "Droite",
+    "holeStateOpen": "ouvert", "holeStateClosed": "bouché", "holeStateHalf": "demi",
+    "holeTip": "Touchez les trous. 0, 6 et 7 passent ouvert → bouché → demi.",
+    "play": "Jouer", "prevNote": "Note précédente", "nextNote": "Note suivante", "clearHoles": "Tout ouvrir",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Écrit", "soundingPrefix": "Réel",
+    "diffBadge": "Baroque ≠ Allemand", "customFingering": "Doigté libre",
+    "customHint": "Ne correspond pas à une note standard C5–D7.",
+    "naturalNotes": "Notes naturelles", "accidentalNotes": "Altérations", "examMark": "Note clé",
+    "quizPoolLabel": "Plage", "quizBasic": "Base (C5–D6)", "quizExam": "Clés (F, ♯F, ♭B)", "quizAll": "Tout (C5–D7)",
+    "quizPrompt": "Bouchez les trous pour :", "quizCheck": "Vérifier", "quizHint": "Indice",
+    "quizListen": "Écouter", "quizNext": "Suivant", "quizStreak": "Série", "quizBest": "Record",
+    "quizCorrect": "Bravo !", "quizTryAgain": "Ajustez les trous indiqués :",
+    "quizHoleClose": "boucher", "quizHoleOpen": "ouvrir", "quizHoleHalf": "demi",
+    "quizHintDone": "Tous les indices affichés.", "quizHintMsg": "Trou {n} : {action}",
+    "helpIntroTitle": "Vérifiez la lettre au dos",
+    "helpIntro": "Au dos de la flûte : <strong>B</strong> = système <strong>baroque</strong>, <strong>G</strong> = <strong>allemand</strong>. Différence majeure sur <strong>F et ♯F</strong>.",
+    "helpUseTitle": "Comment s’entraîner",
+    "helpUse": "Touchez une note (<strong>C5–D7</strong>) ou un <strong>trou</strong>. Les trous <strong>0, 6 et 7</strong> gèrent le demi-bouchage.",
+    "helpNotationTitle": "Notation",
+    "helpNotation": "La flûte soprano sonne une octave plus haut que l’écriture (<strong>C4 écrit</strong> = <strong>C5 réel</strong>).",
+    "helpAudioTitle": "Audio et raccourcis",
+    "helpAudio": "Son synthétisé localement via WebAudio. <strong>← / →</strong> et <strong>Espace</strong>.",
+    "helpPrivacyTitle": "Hors ligne",
+    "helpPrivacy": "Données conservées uniquement sur votre appareil.",
+    "otherApps": "Autres apps de TaiOne ↗", "errorNotice": "Erreur inattendue.", "errorReload": "Recharger"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Sopranblockflöte Griffe",
+    "appDesc": "Interaktive Grifftabelle für Sopranblockflöte (Barock & Deutsch) mit Ton, Noten, Halbloch und Übungsquiz.",
+    "pastTitle": "Versionsverlauf", "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen", "savePast": "Herunterladen", "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…", "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache", "auto": "Automatisch", "help": "Hilfe", "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch", "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren", "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.", "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "systemLabel": "Griffweise", "baroque": "Barock (B)", "german": "Deutsch (G)",
+    "modeLabel": "Modus", "modeExplore": "Entdecken", "modeQuiz": "Quiz",
+    "share": "Teilen", "copied": "Link kopiert", "copyFailed": "Kopieren fehlgeschlagen",
+    "backThumb": "Hinten · 0", "leftHand": "Links", "rightHand": "Rechts",
+    "holeStateOpen": "offen", "holeStateClosed": "zu", "holeStateHalf": "halb",
+    "holeTip": "Löcher antippen. 0, 6 & 7 wechseln offen → zu → halb.",
+    "play": "Ton spielen", "prevNote": "Vorherige Note", "nextNote": "Nächste Note", "clearHoles": "Alle offen",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Notiert", "soundingPrefix": "Klingend",
+    "diffBadge": "Barock ≠ Deutsch", "customFingering": "Freier Griff",
+    "customHint": "Kein Standardgriff im Bereich C5–D7.",
+    "naturalNotes": "Stammtöne", "accidentalNotes": "Versetzungszeichen", "examMark": "Häufige Prüfnote",
+    "quizPoolLabel": "Umfang", "quizBasic": "Basis (C5–D6)", "quizExam": "Wichtig (F, ♯F, ♭B)", "quizAll": "Alle (C5–D7)",
+    "quizPrompt": "Greife diesen Ton:", "quizCheck": "Prüfen", "quizHint": "Tipp",
+    "quizListen": "Anhören", "quizNext": "Weiter", "quizStreak": "Serie", "quizBest": "Rekord",
+    "quizCorrect": "Richtig!", "quizTryAgain": "Markierte Löcher anpassen:",
+    "quizHoleClose": "zu", "quizHoleOpen": "offen", "quizHoleHalf": "halb",
+    "quizHintDone": "Alle Hinweise angezeigt.", "quizHintMsg": "Loch {n}: {action}",
+    "helpIntroTitle": "Prägung prüfen",
+    "helpIntro": "Hinten am Daumenloch: <strong>B</strong> = <strong>Barock</strong>, <strong>G</strong> = <strong>Deutsch</strong>. Unterschied vor allem bei <strong>F und ♯F</strong>.",
+    "helpUseTitle": "Üben",
+    "helpUse": "Tippe auf Noten (<strong>C5–D7</strong>) oder direkt auf die <strong>Löcher</strong>. <strong>0, 6, 7</strong> unterstützen Halbloch.",
+    "helpNotationTitle": "Notation",
+    "helpNotation": "Die Sopranblockflöte klingt eine Oktave höher als notiert (<strong>C4 notiert</strong> = <strong>C5 klingend</strong>).",
+    "helpAudioTitle": "Klang & Tastatur",
+    "helpAudio": "Lokale WebAudio-Synthese. <strong>← / →</strong> wechselt Töne, <strong>Leertaste</strong> spielt.",
+    "helpPrivacyTitle": "Offline & Datenschutz",
+    "helpPrivacy": "Alle Einstellungen bleiben lokal auf deinem Gerät.",
+    "otherApps": "Weitere Apps von TaiOne ↗", "errorNotice": "Unerwarteter Fehler.", "errorReload": "Neu laden"
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Flauto dolce soprano",
+    "appDesc": "Tabella interattiva di diteggiatura per flauto dolce soprano (barocca e tedesca) con audio, pentagramma e quiz.",
+    "pastTitle": "Cronologia versioni", "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri", "savePast": "Scarica", "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…", "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua", "auto": "Automatica", "help": "Guida", "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea", "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti", "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.", "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "systemLabel": "Sistema", "baroque": "Barocco (B)", "german": "Tedesco (G)",
+    "modeLabel": "Modalità", "modeExplore": "Esplora", "modeQuiz": "Quiz",
+    "share": "Condividi", "copied": "Link copiato", "copyFailed": "Copia fallita",
+    "backThumb": "Retro · 0", "leftHand": "Sin.", "rightHand": "Des.",
+    "holeStateOpen": "aperto", "holeStateClosed": "chiuso", "holeStateHalf": "mezzo",
+    "holeTip": "Tocca i fori. 0, 6 e 7 alternano aperto → chiuso → mezzo.",
+    "play": "Suona", "prevNote": "Precedente", "nextNote": "Successiva", "clearHoles": "Apri tutti",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Scritta", "soundingPrefix": "Reale",
+    "diffBadge": "Barocco ≠ Tedesco", "customFingering": "Diteggiatura libera",
+    "customHint": "Nessuna nota standard C5–D7 corrispondente.",
+    "naturalNotes": "Note naturali", "accidentalNotes": "Alterazioni", "examMark": "Nota frequente",
+    "quizPoolLabel": "Estensione", "quizBasic": "Base (C5–D6)", "quizExam": "Chiave (F, ♯F, ♭B)", "quizAll": "Tutte (C5–D7)",
+    "quizPrompt": "Copri i fori per:", "quizCheck": "Controlla", "quizHint": "Aiuto",
+    "quizListen": "Ascolta", "quizNext": "Avanti", "quizStreak": "Serie", "quizBest": "Record",
+    "quizCorrect": "Esatto!", "quizTryAgain": "Regola i fori evidenziati:",
+    "quizHoleClose": "chiudi", "quizHoleOpen": "apri", "quizHoleHalf": "mezzo",
+    "quizHintDone": "Tutti gli aiuti mostrati.", "quizHintMsg": "Foro {n}: {action}",
+    "helpIntroTitle": "Controlla la sigla sul retro",
+    "helpIntro": "Vicino al foro del pollice: <strong>B</strong> = <strong>barocco</strong>, <strong>G</strong> = <strong>tedesco</strong>. Differiscono su <strong>F e ♯F</strong>.",
+    "helpUseTitle": "Come esercitarsi",
+    "helpUse": "Tocca una nota (<strong>C5–D7</strong>) o i <strong>fori</strong>. I fori <strong>0, 6 e 7</strong> supportano il mezzo foro.",
+    "helpNotationTitle": "Notazione",
+    "helpNotation": "Il flauto soprano suona un’ottava sopra rispetto allo spartito (<strong>C4 scritto</strong> = <strong>C5 reale</strong>).",
+    "helpAudioTitle": "Audio e scorciatoie",
+    "helpAudio": "Audio WebAudio locale. <strong>← / →</strong> e <strong>Spazio</strong>.",
+    "helpPrivacyTitle": "Offline",
+    "helpPrivacy": "Dati salvati solo sul tuo dispositivo.",
+    "otherApps": "Altre app di TaiOne ↗", "errorNotice": "Errore imprevisto.", "errorReload": "Ricarica"
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Блокфлейта сопрано",
+    "appDesc": "Интерактивная аппликатура блокфлейты сопрано (барочная и немецкая) со звуком, нотным станом и тренажёром.",
+    "pastTitle": "История версий", "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть", "savePast": "Скачать", "pastAll": "Все версии",
+    "pastLoading": "Загрузка…", "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык", "auto": "Автоматически", "help": "Справка", "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание", "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления", "checking": "Проверка…",
+    "latest": "У вас последняя версия.", "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "systemLabel": "Система", "baroque": "Барочная (B)", "german": "Немецкая (G)",
+    "modeLabel": "Режим", "modeExplore": "Обзор", "modeQuiz": "Тренажёр",
+    "share": "Поделиться", "copied": "Ссылка скопирована", "copyFailed": "Ошибка копирования",
+    "backThumb": "Тыльн. · 0", "leftHand": "Лев.", "rightHand": "Прав.",
+    "holeStateOpen": "откр.", "holeStateClosed": "закр.", "holeStateHalf": "наполовину",
+    "holeTip": "Нажимайте отверстия. 0, 6 и 7: откр. → закр. → наполовину.",
+    "play": "Звук", "prevNote": "Назад", "nextNote": "Вперёд", "clearHoles": "Открыть все",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Запись", "soundingPrefix": "Звучит",
+    "diffBadge": "Барочная ≠ Немецкая", "customFingering": "Нестандартный захват",
+    "customHint": "Нет совпадения в диапазоне C5–D7.",
+    "naturalNotes": "Чистые ноты", "accidentalNotes": "Знаки альтерации", "examMark": "Важная нота",
+    "quizPoolLabel": "Диапазон", "quizBasic": "База (C5–D6)", "quizExam": "Ключ (F, ♯F, ♭B)", "quizAll": "Весь (C5–D7)",
+    "quizPrompt": "Зажмите отверстия для:", "quizCheck": "Проверить", "quizHint": "Подсказка",
+    "quizListen": "Послушать", "quizNext": "Далее", "quizStreak": "Серия", "quizBest": "Рекорд",
+    "quizCorrect": "Верно!", "quizTryAgain": "Поправьте отверстия:",
+    "quizHoleClose": "закрыть", "quizHoleOpen": "открыть", "quizHoleHalf": "наполовину",
+    "quizHintDone": "Все подсказки показаны.", "quizHintMsg": "Отверстие {n}: {action}",
+    "helpIntroTitle": "Проверьте букву сзади",
+    "helpIntro": "У заднего отверстия: <strong>B</strong> — <strong>барочная</strong>, <strong>G</strong> — <strong>немецкая</strong> система. Отличие в <strong>F и ♯F</strong>.",
+    "helpUseTitle": "Как заниматься",
+    "helpUse": "Выбирайте ноты (<strong>C5–D7</strong>) или нажимайте <strong>отверстия</strong>. Для <strong>0, 6, 7</strong> доступно полузакрытие.",
+    "helpNotationTitle": "Нотная запись",
+    "helpNotation": "Блокфлейта сопрано звучит на октаву выше записи (<strong>C4</strong> = <strong>C5</strong>).",
+    "helpAudioTitle": "Звук и клавиши",
+    "helpAudio": "Синтез WebAudio локально. <strong>← / →</strong> и <strong>Пробел</strong>.",
+    "helpPrivacyTitle": "Офлайн",
+    "helpPrivacy": "Все данные хранятся только на устройстве.",
+    "otherApps": "Другие приложения TaiOne ↗", "errorNotice": "Непредвиденная ошибка.", "errorReload": "Обновить"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Soprano blok flüt",
+    "appDesc": "Barok (B) ve Alman (G) parmak düzeni, ses, porte ve alıştırma içeren etkileşimli soprano blok flüt tablosu.",
+    "pastTitle": "Sürüm geçmişi", "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç", "savePast": "İndir", "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…", "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil", "auto": "Otomatik", "help": "Yardım", "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği", "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle", "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.", "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "systemLabel": "Sistem", "baroque": "Barok (B)", "german": "Alman (G)",
+    "modeLabel": "Mod", "modeExplore": "Keşfet", "modeQuiz": "Sınav",
+    "share": "Paylaş", "copied": "Bağlantı kopyalandı", "copyFailed": "Kopyalanamadı",
+    "backThumb": "Arka · 0", "leftHand": "Sol", "rightHand": "Sağ",
+    "holeStateOpen": "açık", "holeStateClosed": "kapalı", "holeStateHalf": "yarım",
+    "holeTip": "Deliklere dokunun. 0, 6 ve 7 açık → kapalı → yarım döner.",
+    "play": "Çal", "prevNote": "Önceki", "nextNote": "Sonraki", "clearHoles": "Hepsini aç",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Yazılı", "soundingPrefix": "Gerçek",
+    "diffBadge": "Barok ≠ Alman", "customFingering": "Serbest düzen",
+    "customHint": "Standart C5–D7 aralığında eşleşmedi.",
+    "naturalNotes": "Doğal notalar", "accidentalNotes": "Diyez ve bemoller", "examMark": "Sık sorulan",
+    "quizPoolLabel": "Aralık", "quizBasic": "Temel (C5–D6)", "quizExam": "Sınav (F, ♯F, ♭B)", "quizAll": "Tümü (C5–D7)",
+    "quizPrompt": "Şu notanın deliklerini kapat:", "quizCheck": "Kontrol et", "quizHint": "İpucu",
+    "quizListen": "Dinle", "quizNext": "Sonraki", "quizStreak": "Seri", "quizBest": "En iyi",
+    "quizCorrect": "Doğru!", "quizTryAgain": "İşaretli delikleri düzelt:",
+    "quizHoleClose": "kapat", "quizHoleOpen": "aç", "quizHoleHalf": "yarım",
+    "quizHintDone": "Tüm ipuçları gösterildi.", "quizHintMsg": "Delik {n}: {action}",
+    "helpIntroTitle": "Arka işareti kontrol edin",
+    "helpIntro": "Arka kısımda <strong>B</strong> = <strong>Barok</strong>, <strong>G</strong> = <strong>Alman</strong>. <strong>F ve ♯F</strong> notalarında farklıdır.",
+    "helpUseTitle": "Nasıl çalışılır",
+    "helpUse": "Notalara (<strong>C5–D7</strong>) veya <strong>deliklere</strong> dokunun. <strong>0, 6 ve 7</strong> yarım delik destekler.",
+    "helpNotationTitle": "Nota yazımı",
+    "helpNotation": "Soprano blok flüt yazılışından bir oktav tiz tınlar (<strong>C4</strong> = <strong>C5</strong>).",
+    "helpAudioTitle": "Ses ve kısayollar",
+    "helpAudio": "Yerel WebAudio sesi. <strong>← / →</strong> ve <strong>Boşluk</strong>.",
+    "helpPrivacyTitle": "Çevrimdışı",
+    "helpPrivacy": "Tüm veriler yalnızca cihazınızda kalır.",
+    "otherApps": "TaiOne’ın diğer uygulamaları ↗", "errorNotice": "Beklenmeyen hata.", "errorReload": "Yenile"
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "مخطط أصابع الريكوردر",
+    "appDesc": "مخطط تفاعلي لأصابع الريكوردر السوبرانو بالنظامين الباروكي والألماني مع صوت ونوتة موسيقية واختبار.",
+    "pastTitle": "سجل الإصدارات", "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح", "savePast": "تنزيل", "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…", "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة", "auto": "تلقائي", "help": "المساعدة", "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية", "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها", "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.", "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "systemLabel": "نظام الأصابع", "baroque": "باروكي (B)", "german": "ألماني (G)",
+    "modeLabel": "الوضع", "modeExplore": "استكشاف", "modeQuiz": "اختبار",
+    "share": "مشاركة", "copied": "تم نسخ الرابط", "copyFailed": "فشل النسخ",
+    "backThumb": "خلف · 0", "leftHand": "يسار", "rightHand": "يمين",
+    "holeStateOpen": "مفتوح", "holeStateClosed": "مغلق", "holeStateHalf": "نصف",
+    "holeTip": "انقر الثقوب: 0 و6 و7 تتبدّل مفتوح ← مغلق ← نصف.",
+    "play": "تشغيل النغمة", "prevNote": "النغمة السابقة", "nextNote": "النغمة التالية", "clearHoles": "فتح الكل",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "مدوّن", "soundingPrefix": "فعلي",
+    "diffBadge": "باروكي ≠ ألماني", "customFingering": "تشكيل حر",
+    "customHint": "لا يطابق نغمة قياسية بين C5–D7.",
+    "naturalNotes": "النغمات الطبيعية", "accidentalNotes": "علامات التحويل", "examMark": "نغمة شائعة",
+    "quizPoolLabel": "النطاق", "quizBasic": "أساسي (C5–D6)", "quizExam": "مهمة (F, ♯F, ♭B)", "quizAll": "الكل (C5–D7)",
+    "quizPrompt": "أغلق الثقوب لنغمة:", "quizCheck": "تحقق", "quizHint": "تلميح",
+    "quizListen": "استمع", "quizNext": "التالي", "quizStreak": "متتالية", "quizBest": "الأفضل",
+    "quizCorrect": "إجابة صحيحة!", "quizTryAgain": "عدّل الثقوب المحددة:",
+    "quizHoleClose": "أغلق", "quizHoleOpen": "افتح", "quizHoleHalf": "نصف",
+    "quizHintDone": "تم عرض كل التلميحات.", "quizHintMsg": "ثقب {n}: {action}",
+    "helpIntroTitle": "تحقق من الحرف خلف الآلة",
+    "helpIntro": "خلف ثقب الإبهام: <strong>B</strong> يعني <strong>باروكي</strong>، و<strong>G</strong> يعني <strong>ألماني</strong>. يختلفان في <strong>F و♯F</strong>.",
+    "helpUseTitle": "طريقة التدريب",
+    "helpUse": "اختر النغمات (<strong>C5–D7</strong>) أو انقر <strong>الثقوب</strong> مباشرة. الثقوب <strong>0 و6 و7</strong> تدعم النصف.",
+    "helpNotationTitle": "النوتة الموسيقية",
+    "helpNotation": "يصدر الريكوردر السوبرانو صوتًا أعلى بأوكتاف من المدوّن (<strong>C4</strong> = <strong>C5</strong>).",
+    "helpAudioTitle": "الصوت والاختصارات",
+    "helpAudio": "صوت محلي عبر WebAudio. استخدم <strong>← / →</strong> و<strong>المسافة</strong>.",
+    "helpPrivacyTitle": "دون اتصال والخصوصية",
+    "helpPrivacy": "تبقى جميع البيانات على جهازك فقط.",
+    "otherApps": "تطبيقات TaiOne الأخرى ↗", "errorNotice": "حدث خطأ غير متوقع.", "errorReload": "إعادة تحميل"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "सोप्रानो रिकॉर्डर फ़िंगरिंग",
+    "appDesc": "बारोक (B) और जर्मन (G) स्विच, ध्वनि, स्टाफ़ नोटेशन और अभ्यास क्विज़ के साथ सोप्रानो रिकॉर्डर चार्ट।",
+    "pastTitle": "संस्करण इतिहास", "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें", "savePast": "डाउनलोड करें", "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…", "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा", "auto": "स्वचालित", "help": "सहायता", "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध", "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें", "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।", "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "systemLabel": "फ़िंगरिंग प्रणाली", "baroque": "बारोक (B)", "german": "जर्मन (G)",
+    "modeLabel": "मोड", "modeExplore": "खोजें", "modeQuiz": "क्विज़",
+    "share": "साझा करें", "copied": "लिंक कॉपी हुआ", "copyFailed": "कॉपी विफल",
+    "backThumb": "पीछे · 0", "leftHand": "बायाँ", "rightHand": "दायाँ",
+    "holeStateOpen": "खुला", "holeStateClosed": "बंद", "holeStateHalf": "आधा",
+    "holeTip": "छेद दबाएँ: 0, 6 और 7 खुला → बंद → आधा बदलते हैं।",
+    "play": "स्वर सुनें", "prevNote": "पिछला स्वर", "nextNote": "अगला स्वर", "clearHoles": "सभी खोलें",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "लिखित", "soundingPrefix": "वास्तविक",
+    "diffBadge": "बारोक ≠ जर्मन", "customFingering": "अन्य फ़िंगरिंग",
+    "customHint": "मानक C5–D7 से मेल नहीं खाता।",
+    "naturalNotes": "शुद्ध स्वर", "accidentalNotes": "तीव्र / कोमल", "examMark": "मुख्य स्वर",
+    "quizPoolLabel": "सीमा", "quizBasic": "बुनियादी (C5–D6)", "quizExam": "अभ्यास (F, ♯F, ♭B)", "quizAll": "सभी (C5–D7)",
+    "quizPrompt": "इस स्वर के छेद बंद करें:", "quizCheck": "जाँचें", "quizHint": "संकेत",
+    "quizListen": "सुनें", "quizNext": "अगला", "quizStreak": "लगातार", "quizBest": "सर्वश्रेष्ठ",
+    "quizCorrect": "सही!", "quizTryAgain": "दिखाए गए छेद सुधारें:",
+    "quizHoleClose": "बंद", "quizHoleOpen": "खुला", "quizHoleHalf": "आधा",
+    "quizHintDone": "सभी संकेत दिखाए जा चुके हैं।", "quizHintMsg": "छेद {n}: {action}",
+    "helpIntroTitle": "पीछे का अक्षर देखें",
+    "helpIntro": "पीछे <strong>B</strong> = <strong>बारोक</strong>, <strong>G</strong> = <strong>जर्मन</strong>। <strong>F और ♯F</strong> अलग होते हैं।",
+    "helpUseTitle": "अभ्यास कैसे करें",
+    "helpUse": "स्वर (<strong>C5–D7</strong>) या सीधे <strong>छेद</strong> चुनें। <strong>0, 6, 7</strong> आधे छेद का समर्थन करते हैं।",
+    "helpNotationTitle": "स्वरलिपि",
+    "helpNotation": "सोप्रानो रिकॉर्डर लिखित से एक सप्तक ऊँचा बजता है (<strong>C4</strong> = <strong>C5</strong>)।",
+    "helpAudioTitle": "ध्वनि",
+    "helpAudio": "स्थानीय WebAudio ध्वनि।",
+    "helpPrivacyTitle": "ऑफ़लाइन",
+    "helpPrivacy": "सारा डेटा आपके डिवाइस पर ही रहता है।",
+    "otherApps": "TaiOne के अन्य ऐप ↗", "errorNotice": "अप्रत्याशित त्रुटि।", "errorReload": "फिर लोड करें"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "সোপ্রানো রেকর্ডার ফিঙ্গারিং",
+    "appDesc": "বারোক (B) ও জার্মান (G) সুইচ, শব্দ, স্টাফ নোটেশন এবং কুইজসহ সোপ্রানো রেকর্ডার চার্ট।",
+    "pastTitle": "সংস্করণের ইতিহাস", "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন", "savePast": "ডাউনলোড", "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…", "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা", "auto": "স্বয়ংক্রিয়", "help": "সহায়তা", "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ", "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন", "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।", "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "systemLabel": "ফিঙ্গারিং ধরন", "baroque": "বারোক (B)", "german": "জার্মান (G)",
+    "modeLabel": "মোড", "modeExplore": "দেখুন", "modeQuiz": "কুইজ",
+    "share": "শেয়ার", "copied": "লিঙ্ক কপি হয়েছে", "copyFailed": "কপি ব্যর্থ",
+    "backThumb": "পেছন · 0", "leftHand": "বাম", "rightHand": "ডান",
+    "holeStateOpen": "খোলা", "holeStateClosed": "বন্ধ", "holeStateHalf": "অর্ধেক",
+    "holeTip": "ছিদ্রে ট্যাপ করুন: 0, 6 ও 7 খোলা → বন্ধ → অর্ধেক হয়।",
+    "play": "বাজান", "prevNote": "আগের স্বর", "nextNote": "পরের স্বর", "clearHoles": "সব খুলুন",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "লিখিত", "soundingPrefix": "প্রকৃত",
+    "diffBadge": "বারোক ≠ জার্মান", "customFingering": "অন্যান্য আঙুল",
+    "customHint": "মানক C5–D7-এর সাথে মেলেনি।",
+    "naturalNotes": "শুদ্ধ স্বর", "accidentalNotes": "শার্প/ফ্ল্যাট", "examMark": "গুরুত্বপূর্ণ স্বর",
+    "quizPoolLabel": "পরিসর", "quizBasic": "মৌলিক (C5–D6)", "quizExam": "অনুশীলন (F, ♯F, ♭B)", "quizAll": "সব (C5–D7)",
+    "quizPrompt": "এই স্বরের ছিদ্র বন্ধ করুন:", "quizCheck": "যাচাই", "quizHint": "ইঙ্গিত",
+    "quizListen": "শুনুন", "quizNext": "পরবর্তী", "quizStreak": "টানা সঠিক", "quizBest": "সেরা",
+    "quizCorrect": "সঠিক!", "quizTryAgain": "চিহ্নিত ছিদ্র ঠিক করুন:",
+    "quizHoleClose": "বন্ধ", "quizHoleOpen": "খোলা", "quizHoleHalf": "অর্ধেক",
+    "quizHintDone": "সব ইঙ্গিত দেখানো হয়েছে।", "quizHintMsg": "ছিদ্র {n}: {action}",
+    "helpIntroTitle": "পেছনের অক্ষর দেখুন",
+    "helpIntro": "পেছনে <strong>B</strong> মানে <strong>বারোক</strong>, <strong>G</strong> মানে <strong>জার্মান</strong>। <strong>F ও ♯F</strong> ভিন্ন।",
+    "helpUseTitle": "কীভাবে অনুশীলন করবেন",
+    "helpUse": "স্বর (<strong>C5–D7</strong>) বা <strong>ছিদ্রে</strong> ট্যাপ করুন। <strong>0, 6, 7</strong> অর্ধেক সমর্থন করে।",
+    "helpNotationTitle": "নোটেশন",
+    "helpNotation": "সোপ্রানো রেকর্ডার লিখিত স্বরের চেয়ে এক অষ্টক উঁচু বাজে (<strong>C4</strong> = <strong>C5</strong>)।",
+    "helpAudioTitle": "শব্দ",
+    "helpAudio": "স্থানীয় WebAudio শব্দ।",
+    "helpPrivacyTitle": "অফলাইন",
+    "helpPrivacy": "সব তথ্য আপনার ডিভাইসেই থাকে।",
+    "otherApps": "TaiOne-এর আরও অ্যাপ ↗", "errorNotice": "অপ্রত্যাশিত ত্রুটি।", "errorReload": "রিলোড"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Penjarian Rekorder Sopran",
+    "appDesc": "Tabel penjarian rekorder sopran interaktif (Barok & Jerman) dengan suara lembut, not balok, dan kuis latihan.",
+    "pastTitle": "Riwayat versi", "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka", "savePast": "Unduh", "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…", "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa", "auto": "Otomatis", "help": "Bantuan", "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi", "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan", "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.", "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "systemLabel": "Sistem", "baroque": "Barok (B)", "german": "Jerman (G)",
+    "modeLabel": "Mode", "modeExplore": "Jelajah", "modeQuiz": "Kuis",
+    "share": "Bagikan", "copied": "Tautan disalin", "copyFailed": "Gagal menyalin",
+    "backThumb": "Belakang · 0", "leftHand": "Kiri", "rightHand": "Kanan",
+    "holeStateOpen": "buka", "holeStateClosed": "tutup", "holeStateHalf": "setengah",
+    "holeTip": "Ketuk lubang. 0, 6 & 7 berganti buka → tutup → setengah.",
+    "play": "Bunyikan", "prevNote": "Sebelumnya", "nextNote": "Berikutnya", "clearHoles": "Buka semua",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Tertulis", "soundingPrefix": "Asli",
+    "diffBadge": "Barok ≠ Jerman", "customFingering": "Penjarian bebas",
+    "customHint": "Tidak cocok dengan nada standar C5–D7.",
+    "naturalNotes": "Nada asli", "accidentalNotes": "Kres & mol", "examMark": "Nada penting",
+    "quizPoolLabel": "Rentang", "quizBasic": "Dasar (C5–D6)", "quizExam": "Ujian (F, ♯F, ♭B)", "quizAll": "Semua (C5–D7)",
+    "quizPrompt": "Tutup lubang untuk nada:", "quizCheck": "Periksa", "quizHint": "Petunjuk",
+    "quizListen": "Dengar", "quizNext": "Lanjut", "quizStreak": "Beruntun", "quizBest": "Terbaik",
+    "quizCorrect": "Benar!", "quizTryAgain": "Perbaiki lubang yang ditandai:",
+    "quizHoleClose": "tutup", "quizHoleOpen": "buka", "quizHoleHalf": "setengah",
+    "quizHintDone": "Semua petunjuk sudah ditampilkan.", "quizHintMsg": "Lubang {n}: {action}",
+    "helpIntroTitle": "Cek tanda di belakang",
+    "helpIntro": "Dekat lubang ibu jari: <strong>B</strong> = <strong>Barok</strong>, <strong>G</strong> = <strong>Jerman</strong>. Berbeda di <strong>F dan ♯F</strong>.",
+    "helpUseTitle": "Cara berlatih",
+    "helpUse": "Ketuk nada (<strong>C5–D7</strong>) atau <strong>lubang</strong> langsung. Lubang <strong>0, 6, 7</strong> mendukung setengah lubang.",
+    "helpNotationTitle": "Notasi",
+    "helpNotation": "Rekorder sopran berbunyi satu oktaf lebih tinggi (<strong>C4 tertulis</strong> = <strong>C5 asli</strong>).",
+    "helpAudioTitle": "Audio & pintasan",
+    "helpAudio": "Suara lokal WebAudio. <strong>← / →</strong> dan <strong>Spasi</strong>.",
+    "helpPrivacyTitle": "Offline",
+    "helpPrivacy": "Semua data hanya tersimpan di perangkat Anda.",
+    "otherApps": "Aplikasi TaiOne lainnya ↗", "errorNotice": "Terjadi kesalahan.", "errorReload": "Muat ulang"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Bảng bấm sáo recorder",
+    "appDesc": "Bảng bấm sáo recorder soprano tương tác (Baroque & Đức) có âm thanh, khuông nhạc và bài luyện bấm.",
+    "pastTitle": "Lịch sử phiên bản", "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở", "savePast": "Tải xuống", "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…", "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ", "auto": "Tự động", "help": "Hướng dẫn", "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng", "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật", "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.", "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "systemLabel": "Hệ bấm", "baroque": "Baroque (B)", "german": "Đức (G)",
+    "modeLabel": "Chế độ", "modeExplore": "Khám phá", "modeQuiz": "Luyện tập",
+    "share": "Chia sẻ", "copied": "Đã sao chép liên kết", "copyFailed": "Sao chép thất bại",
+    "backThumb": "Sau · 0", "leftHand": "Trái", "rightHand": "Phải",
+    "holeStateOpen": "mở", "holeStateClosed": "bịt", "holeStateHalf": "nửa",
+    "holeTip": "Chạm lỗ bấm. 0, 6 & 7 xoay mở → bịt → nửa.",
+    "play": "Phát âm", "prevNote": "Nốt trước", "nextNote": "Nốt sau", "clearHoles": "Mở hết",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "Ghi", "soundingPrefix": "Thực",
+    "diffBadge": "Baroque ≠ Đức", "customFingering": "Thế bấm riêng",
+    "customHint": "Không khớp với nốt chuẩn C5–D7.",
+    "naturalNotes": "Nốt tự nhiên", "accidentalNotes": "Dấu thăng / giáng", "examMark": "Nốt hay thi",
+    "quizPoolLabel": "Phạm vi", "quizBasic": "Cơ bản (C5–D6)", "quizExam": "Trọng tâm (F, ♯F, ♭B)", "quizAll": "Tất cả (C5–D7)",
+    "quizPrompt": "Hãy bấm nốt:", "quizCheck": "Kiểm tra", "quizHint": "Gợi ý",
+    "quizListen": "Nghe", "quizNext": "Câu tiếp", "quizStreak": "Chuỗi đúng", "quizBest": "Cao nhất",
+    "quizCorrect": "Đúng rồi!", "quizTryAgain": "Chỉnh các lỗ đánh dấu:",
+    "quizHoleClose": "bịt", "quizHoleOpen": "mở", "quizHoleHalf": "nửa",
+    "quizHintDone": "Đã hiển thị hết gợi ý.", "quizHintMsg": "Lỗ {n}: {action}",
+    "helpIntroTitle": "Kiểm tra ký hiệu mặt sau",
+    "helpIntro": "Mặt sau có chữ <strong>B</strong> = <strong>Baroque</strong>, <strong>G</strong> = <strong>Đức</strong>. Khác nhau ở <strong>F và ♯F</strong>.",
+    "helpUseTitle": "Cách luyện",
+    "helpUse": "Chạm nốt (<strong>C5–D7</strong>) hoặc trực tiếp vào <strong>lỗ bấm</strong>. Lỗ <strong>0, 6, 7</strong> hỗ trợ bịt nửa.",
+    "helpNotationTitle": "Khuông nhạc",
+    "helpNotation": "Sáo recorder soprano kêu cao hơn 1 quãng tám (<strong>C4 ghi</strong> = <strong>C5 thực</strong>).",
+    "helpAudioTitle": "Âm thanh",
+    "helpAudio": "Tạo âm bằng WebAudio cục bộ.",
+    "helpPrivacyTitle": "Ngoại tuyến",
+    "helpPrivacy": "Dữ liệu chỉ lưu trên thiết bị của bạn.",
+    "otherApps": "Ứng dụng khác của TaiOne ↗", "errorNotice": "Đã xảy ra lỗi.", "errorReload": "Tải lại"
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "ตารางนิ้วขลุ่ยรีคอร์เดอร์",
+    "appDesc": "ตารางนิ้วขลุ่ยรีคอร์เดอร์โซปราโนแบบโต้ตอบ สลับระบบบารอกและเยอรมัน พร้อมเสียง โน้ต และแบบฝึกหัด",
+    "pastTitle": "ประวัติเวอร์ชัน", "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด", "savePast": "ดาวน์โหลด", "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…", "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา", "auto": "อัตโนมัติ", "help": "วิธีใช้", "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่", "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต", "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว", "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "systemLabel": "ระบบนิ้ว", "baroque": "บารอก (B)", "german": "เยอรมัน (G)",
+    "modeLabel": "โหมด", "modeExplore": "สำรวจ", "modeQuiz": "แบบฝึก",
+    "share": "แชร์", "copied": "คัดลอกลิงก์แล้ว", "copyFailed": "คัดลอกไม่สำเร็จ",
+    "backThumb": "หลัง · 0", "leftHand": "ซ้าย", "rightHand": "ขวา",
+    "holeStateOpen": "เปิด", "holeStateClosed": "ปิด", "holeStateHalf": "ครึ่งรู",
+    "holeTip": "แตะรูเพื่อเล่น รู 0, 6 และ 7 สลับ เปิด → ปิด → ครึ่งรู",
+    "play": "เล่นเสียง", "prevNote": "โน้ตก่อน", "nextNote": "โน้ตถัดไป", "clearHoles": "เปิดทั้งหมด",
+    "enharmonicToggle": "♯ / ♭", "writtenPrefix": "เขียน", "soundingPrefix": "เสียงจริง",
+    "diffBadge": "บารอก ≠ เยอรมัน", "customFingering": "นิ้วกำหนดเอง",
+    "customHint": "ไม่ตรงกับโน้ตมาตรฐาน C5–D7",
+    "naturalNotes": "โน้ตปกติ", "accidentalNotes": "ชาร์ป / แฟลต", "examMark": "โน้ตสำคัญ",
+    "quizPoolLabel": "ขอบเขต", "quizBasic": "พื้นฐาน (C5–D6)", "quizExam": "สอบ (F, ♯F, ♭B)", "quizAll": "ทั้งหมด (C5–D7)",
+    "quizPrompt": "ปิดรูสำหรับโน้ต:", "quizCheck": "ตรวจคำตอบ", "quizHint": "คำใบ้",
+    "quizListen": "ฟังเสียง", "quizNext": "ถัดไป", "quizStreak": "ถูกติดกัน", "quizBest": "สูงสุด",
+    "quizCorrect": "ถูกต้อง!", "quizTryAgain": "ปรับรูที่ทำเครื่องหมาย:",
+    "quizHoleClose": "ปิด", "quizHoleOpen": "เปิด", "quizHoleHalf": "ครึ่งรู",
+    "quizHintDone": "แสดงคำใบ้ครบแล้ว", "quizHintMsg": "รู {n}: {action}",
+    "helpIntroTitle": "ดูตัวอักษรด้านหลัง",
+    "helpIntro": "ด้านหลังใกล้รูนิ้วโป้ง: <strong>B</strong> = <strong>บารอก</strong>, <strong>G</strong> = <strong>เยอรมัน</strong> ต่างกันที่ <strong>F และ ♯F</strong>",
+    "helpUseTitle": "วิธีฝึก",
+    "helpUse": "แตะโน้ต (<strong>C5–D7</strong>) หรือแตะ<strong>รู</strong>โดยตรง รู <strong>0, 6, 7</strong> รองรับครึ่งรู",
+    "helpNotationTitle": "โน้ตสากล",
+    "helpNotation": "รีคอร์เดอร์โซปราโนเสียงสูงกว่าโน้ตที่เขียน 1 อ็อกเทฟ (<strong>C4</strong> = <strong>C5</strong>)",
+    "helpAudioTitle": "เสียง",
+    "helpAudio": "สร้างเสียงด้วย WebAudio ในเครื่อง",
+    "helpPrivacyTitle": "ออฟไลน์",
+    "helpPrivacy": "ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณเท่านั้น",
+    "otherApps": "แอปอื่นของ TaiOne ↗", "errorNotice": "เกิดข้อผิดพลาด", "errorReload": "โหลดใหม่"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Standard Soprano / Descant Recorder fingering table (sounding C5-D7, written C4-D6).
+// Reference: Yamaha YRS-24B (Baroque / English, stamped "B") vs YRS-23 (German, stamped "G").
+// Hole array order: [0: back thumb, 1: L1, 2: L2, 3: L3, 4: R1, 5: R2, 6: R3 (double), 7: R4 (double)]
+// State values: 0 = open, 0.5 = half-hole (thumb pinch or single sub-hole of double hole), 1 = closed.
+const RECORDER_NOTES = Object.freeze([
+  { id: 'C5',  midi: 72, sharp: 'C',  flat: 'C',  oct: 5, solS: 'Do',  solF: 'Do',  acc: false, stepS: 0,  stepF: 0,  exam: false, diff: false, baroque: [1,1,1,1, 1,1,1,1],     german: [1,1,1,1, 1,1,1,1] },
+  { id: 'C#5', midi: 73, sharp: 'C#', flat: 'Db', oct: 5, solS: '#Do', solF: 'bRe', acc: true,  stepS: 0,  stepF: 1,  exam: false, diff: false, baroque: [1,1,1,1, 1,1,1,0.5],   german: [1,1,1,1, 1,1,1,0.5] },
+  { id: 'D5',  midi: 74, sharp: 'D',  flat: 'D',  oct: 5, solS: 'Re',  solF: 'Re',  acc: false, stepS: 1,  stepF: 1,  exam: false, diff: false, baroque: [1,1,1,1, 1,1,1,0],     german: [1,1,1,1, 1,1,1,0] },
+  { id: 'D#5', midi: 75, sharp: 'D#', flat: 'Eb', oct: 5, solS: '#Re', solF: 'bMi', acc: true,  stepS: 1,  stepF: 2,  exam: false, diff: false, baroque: [1,1,1,1, 1,1,0.5,0],   german: [1,1,1,1, 1,1,0.5,0] },
+  { id: 'E5',  midi: 76, sharp: 'E',  flat: 'E',  oct: 5, solS: 'Mi',  solF: 'Mi',  acc: false, stepS: 2,  stepF: 2,  exam: false, diff: false, baroque: [1,1,1,1, 1,1,0,0],     german: [1,1,1,1, 1,1,0,0] },
+  { id: 'F5',  midi: 77, sharp: 'F',  flat: 'F',  oct: 5, solS: 'Fa',  solF: 'Fa',  acc: false, stepS: 3,  stepF: 3,  exam: true,  diff: true,  baroque: [1,1,1,1, 1,0,1,1],     german: [1,1,1,1, 1,0,0,0] },
+  { id: 'F#5', midi: 78, sharp: 'F#', flat: 'Gb', oct: 5, solS: '#Fa', solF: 'bSol',acc: true,  stepS: 3,  stepF: 4,  exam: true,  diff: true,  baroque: [1,1,1,1, 0,1,1,0],     german: [1,1,1,1, 0,1,1,1] },
+  { id: 'G5',  midi: 79, sharp: 'G',  flat: 'G',  oct: 5, solS: 'Sol', solF: 'Sol', acc: false, stepS: 4,  stepF: 4,  exam: false, diff: false, baroque: [1,1,1,1, 0,0,0,0],     german: [1,1,1,1, 0,0,0,0] },
+  { id: 'G#5', midi: 80, sharp: 'G#', flat: 'Ab', oct: 5, solS: '#Sol',solF: 'bLa', acc: true,  stepS: 4,  stepF: 5,  exam: false, diff: false, baroque: [1,1,1,0, 1,1,0.5,0],   german: [1,1,1,0, 1,1,0.5,0] },
+  { id: 'A5',  midi: 81, sharp: 'A',  flat: 'A',  oct: 5, solS: 'La',  solF: 'La',  acc: false, stepS: 5,  stepF: 5,  exam: false, diff: false, baroque: [1,1,1,0, 0,0,0,0],     german: [1,1,1,0, 0,0,0,0] },
+  { id: 'A#5', midi: 82, sharp: 'A#', flat: 'Bb', oct: 5, solS: '#La', solF: 'bSi', acc: true,  stepS: 5,  stepF: 6,  exam: true,  diff: false, baroque: [1,1,0,1, 1,0,0,0],     german: [1,1,0,1, 1,0,0,0], preferFlat: true },
+  { id: 'B5',  midi: 83, sharp: 'B',  flat: 'B',  oct: 5, solS: 'Si',  solF: 'Si',  acc: false, stepS: 6,  stepF: 6,  exam: false, diff: false, baroque: [1,1,0,0, 0,0,0,0],     german: [1,1,0,0, 0,0,0,0] },
+  { id: 'C6',  midi: 84, sharp: 'C',  flat: 'C',  oct: 6, solS: "Do'", solF: "Do'", acc: false, stepS: 7,  stepF: 7,  exam: false, diff: false, baroque: [1,0,1,0, 0,0,0,0],     german: [1,0,1,0, 0,0,0,0] },
+  { id: 'C#6', midi: 85, sharp: 'C#', flat: 'Db', oct: 6, solS: "#Do'",solF: "bRe'",acc: true,  stepS: 7,  stepF: 8,  exam: true,  diff: false, baroque: [0,1,1,0, 0,0,0,0],     german: [0,1,1,0, 0,0,0,0] },
+  { id: 'D6',  midi: 86, sharp: 'D',  flat: 'D',  oct: 6, solS: "Re'", solF: "Re'", acc: false, stepS: 8,  stepF: 8,  exam: false, diff: false, baroque: [0,0,1,0, 0,0,0,0],     german: [0,0,1,0, 0,0,0,0] },
+  { id: 'D#6', midi: 87, sharp: 'D#', flat: 'Eb', oct: 6, solS: "#Re'",solF: "bMi'",acc: true,  stepS: 8,  stepF: 9,  exam: false, diff: false, baroque: [0,0,1,1, 1,1,1,0],     german: [0,0,1,1, 1,1,1,0] },
+  { id: 'E6',  midi: 88, sharp: 'E',  flat: 'E',  oct: 6, solS: "Mi'", solF: "Mi'", acc: false, stepS: 9,  stepF: 9,  exam: false, diff: false, baroque: [0.5,1,1,1, 1,1,0,0],   german: [0.5,1,1,1, 1,1,0,0] },
+  { id: 'F6',  midi: 89, sharp: 'F',  flat: 'F',  oct: 6, solS: "Fa'", solF: "Fa'", acc: false, stepS: 10, stepF: 10, exam: true,  diff: true,  baroque: [0.5,1,1,1, 1,0,1,0],   german: [0.5,1,1,1, 1,0,0,0] },
+  { id: 'F#6', midi: 90, sharp: 'F#', flat: 'Gb', oct: 6, solS: "#Fa'",solF: "bSol'",acc: true, stepS: 10, stepF: 11, exam: true,  diff: true,  baroque: [0.5,1,1,1, 0,1,0,0],   german: [0.5,1,1,1, 0,1,1,0] },
+  { id: 'G6',  midi: 91, sharp: 'G',  flat: 'G',  oct: 6, solS: "Sol'",solF: "Sol'",acc: false, stepS: 11, stepF: 11, exam: false, diff: false, baroque: [0.5,1,1,1, 0,0,0,0],   german: [0.5,1,1,1, 0,0,0,0] },
+  { id: 'G#6', midi: 92, sharp: 'G#', flat: 'Ab', oct: 6, solS: "#Sol'",solF:"bLa'",acc: true,  stepS: 11, stepF: 12, exam: false, diff: false, baroque: [0.5,1,1,0, 1,0,0,0],   german: [0.5,1,1,0, 1,0,0,0] },
+  { id: 'A6',  midi: 93, sharp: 'A',  flat: 'A',  oct: 6, solS: "La'", solF: "La'", acc: false, stepS: 12, stepF: 12, exam: false, diff: false, baroque: [0.5,1,1,0, 0,0,0,0],   german: [0.5,1,1,0, 0,0,0,0] },
+  { id: 'A#6', midi: 94, sharp: 'A#', flat: 'Bb', oct: 6, solS: "#La'",solF: "bSi'",acc: true,  stepS: 12, stepF: 13, exam: true,  diff: false, baroque: [0.5,1,1,0, 1,1,1,0],   german: [0.5,1,1,0, 1,1,1,0], preferFlat: true },
+  { id: 'B6',  midi: 95, sharp: 'B',  flat: 'B',  oct: 6, solS: "Si'", solF: "Si'", acc: false, stepS: 13, stepF: 13, exam: false, diff: false, baroque: [0.5,1,1,0, 1,1,0,0],   german: [0.5,1,1,0, 1,1,0,0] },
+  { id: 'C7',  midi: 96, sharp: 'C',  flat: 'C',  oct: 7, solS: "Do''",solF: "Do''",acc: false, stepS: 14, stepF: 14, exam: true,  diff: false, baroque: [0.5,1,0,0, 1,1,0,0],   german: [0.5,1,0,0, 1,1,0,0] },
+  { id: 'C#7', midi: 97, sharp: 'C#', flat: 'Db', oct: 7, solS: "#Do''",solF:"bRe''",acc: true, stepS: 14, stepF: 15, exam: false, diff: false, baroque: [0.5,1,0,1, 1,0,1,0.5], german: [0.5,1,0,1, 1,0,1,0.5] },
+  { id: 'D7',  midi: 98, sharp: 'D',  flat: 'D',  oct: 7, solS: "Re''",solF: "Re''",acc: false, stepS: 15, stepF: 15, exam: true,  diff: false, baroque: [0.5,1,0,1, 1,0,1,0],   german: [0.5,1,0,1, 1,0,1,0] }
+]);
+
+const HOLE_META = Object.freeze([
+  { index: 0, hand: 'back',  canHalf: true,  double: false, y: 156 },
+  { index: 1, hand: 'left',  canHalf: false, double: false, y: 196 },
+  { index: 2, hand: 'left',  canHalf: false, double: false, y: 242 },
+  { index: 3, hand: 'left',  canHalf: false, double: false, y: 288 },
+  { index: 4, hand: 'right', canHalf: false, double: false, y: 344 },
+  { index: 5, hand: 'right', canHalf: false, double: false, y: 390 },
+  { index: 6, hand: 'right', canHalf: true,  double: true,  y: 436 },
+  { index: 7, hand: 'right', canHalf: true,  double: true,  y: 486 }
+]);
+
+const NOTE_BY_ID = new Map(RECORDER_NOTES.map(n => [n.id, n]));
+const ENHARMONIC_ALIASES = Object.freeze({
+  Db5: 'C#5', Eb5: 'D#5', Gb5: 'F#5', Ab5: 'G#5', Bb5: 'A#5',
+  Db6: 'C#6', Eb6: 'D#6', Gb6: 'F#6', Ab6: 'G#6', Bb6: 'A#6',
+  Db7: 'C#7', 'C♯5': 'C#5', 'D♯5': 'D#5', 'F♯5': 'F#5', 'G♯5': 'G#5', 'A♯5': 'A#5',
+  'B♭5': 'A#5', 'E♭5': 'D#5', 'C♯6': 'C#6', 'D♯6': 'D#6', 'F♯6': 'F#6', 'G♯6': 'G#6',
+  'A♯6': 'A#6', 'B♭6': 'A#6', 'E♭6': 'D#6', 'C♯7': 'C#7'
+});
+
+function resolveNote(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const key = raw.trim();
+  return NOTE_BY_ID.get(key) || NOTE_BY_ID.get(ENHARMONIC_ALIASES[key]) || null;
+}
+
+function noteFrequency(midi, a4 = 440) {
+  return a4 * Math.pow(2, (midi - 69) / 12);
+}
+
+function isSameFingering(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== 8 || b.length !== 8) return false;
+  for (let i = 0; i < 8; i++) {
+    if (Number(a[i]) !== Number(b[i])) return false;
+  }
+  return true;
+}
+
+function findNotesByFingering(holes, system = 'baroque') {
+  const sys = system === 'german' ? 'german' : 'baroque';
+  return RECORDER_NOTES.filter(note => isSameFingering(holes, note[sys]));
+}
+
+function formatPitch(note, pref = 'auto') {
+  const useFlat = note.acc && (pref === 'flat' || (pref === 'auto' && note.preferFlat));
+  const letter = useFlat ? note.flat : note.sharp;
+  const displayLetter = letter.replace('#', '♯').replace('b', '♭');
+  const solfege = (useFlat ? note.solF : note.solS).replace('#', '♯').replace('b', '♭');
+  const step = useFlat ? note.stepF : note.stepS;
+  const accidental = !note.acc ? '' : (useFlat ? '♭' : '♯');
+  return {
+    name: displayLetter + note.oct,
+    writtenName: displayLetter + (note.oct - 1),
+    solfege,
+    step,
+    accidental,
+    useFlat
+  };
+}
+
+function compareFingering(actual, expected) {
+  const diffs = [];
+  for (let i = 0; i < 8; i++) {
+    if (Number(actual[i]) !== Number(expected[i])) {
+      diffs.push({ index: i, actual: Number(actual[i]), expected: Number(expected[i]) });
+    }
+  }
+  return diffs;
+}
+
+function getQuizPool(level = 'basic') {
+  if (level === 'exam') return RECORDER_NOTES.filter(n => n.exam);
+  if (level === 'all') return RECORDER_NOTES.slice();
+  return RECORDER_NOTES.filter(n => !n.acc && n.midi <= 86); // C5 to D6 natural notes
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    RECORDER_NOTES,
+    HOLE_META,
+    resolveNote,
+    noteFrequency,
+    isSameFingering,
+    findNotesByFingering,
+    formatPitch,
+    compareFingering,
+    getQuizPool
+  };
+}
+</script>
+<script>
+'use strict';
+
+(() => {
+  const STORAGE_KEY = 'recorder-board:state';
+  const SCHEMA_VERSION = 1;
+  const DEFAULT_NOTE_ID = 'F5';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const FEEDBACK_BASE = 'https://peterkuo.github.io/webApps/feedback/';
+  const OTHER_APPS_URL = 'https://peterkuo.github.io/webApps/';
+
+  const state = {
+    lang: 'en',
+    manualLang: '',
+    system: 'baroque', // 'baroque' | 'german'
+    mode: 'explore',   // 'explore' | 'quiz'
+    noteId: DEFAULT_NOTE_ID,
+    accPref: 'auto',   // 'auto' | 'sharp' | 'flat'
+    holes: [1, 1, 1, 1, 1, 0, 1, 1],
+    quizPool: 'basic',
+    quizTargetId: 'F5',
+    quizStreak: 0,
+    quizBest: 0,
+    quizChecked: false,
+    quizSolved: false,
+    quizDiffs: [],
+    quizHintHole: -1
+  };
+
+  let audioCtx = null;
+  let toastTimer = null;
+
+  // Global error escape hatch (never leave a dead white screen)
+  function showErrorBanner() {
+    const banner = document.getElementById('errorBanner');
+    if (banner) banner.hidden = false;
+  }
+  window.addEventListener('error', showErrorBanner);
+  window.addEventListener('unhandledrejection', showErrorBanner);
+
+  // Safe storage wrapper (strictly getItem/setItem for history isolation)
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      if (saved.manualLang && Object.hasOwn(messages, saved.manualLang)) {
+        state.manualLang = saved.manualLang;
+      }
+      if (saved.system === 'baroque' || saved.system === 'german') {
+        state.system = saved.system;
+      }
+      if (saved.accPref === 'auto' || saved.accPref === 'sharp' || saved.accPref === 'flat') {
+        state.accPref = saved.accPref;
+      }
+      if (saved.quizPool === 'basic' || saved.quizPool === 'exam' || saved.quizPool === 'all') {
+        state.quizPool = saved.quizPool;
+      }
+      if (Number.isInteger(saved.quizBest) && saved.quizBest >= 0 && saved.quizBest < 100000) {
+        state.quizBest = saved.quizBest;
+      }
+      const note = resolveNote(saved.noteId);
+      if (note) state.noteId = note.id;
+    } catch {
+      // Ignore corrupt or restricted storage and continue with safe defaults.
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        manualLang: state.manualLang,
+        system: state.system,
+        accPref: state.accPref,
+        quizPool: state.quizPool,
+        quizBest: state.quizBest,
+        noteId: state.noteId
+      }));
+    } catch {
+      // Safari private mode / quota exceeded must never crash the app.
+    }
+  }
+
+  function applyHashParams() {
+    try {
+      const hash = (location.hash || '').replace(/^#/, '');
+      if (!hash) return;
+      const params = new URLSearchParams(hash);
+      const sys = params.get('sys');
+      if (sys === 'baroque' || sys === 'german') state.system = sys;
+      const mode = params.get('mode');
+      if (mode === 'explore' || mode === 'quiz') state.mode = mode;
+      const note = resolveNote(params.get('note'));
+      if (note) state.noteId = note.id;
+      const pool = params.get('pool');
+      if (pool === 'basic' || pool === 'exam' || pool === 'all') state.quizPool = pool;
+    } catch {
+      // Invalid hash values safely ignored.
+    }
+  }
+
+  function dict() {
+    return messages[state.lang] || messages.en;
+  }
+
+  function isQuizBusy() {
+    return state.mode === 'quiz' && !state.quizSolved && state.holes.some(v => v !== 0);
+  }
+  window.isQuizBusy = isQuizBusy;
+
+  // WebAudio soft wooden soprano recorder synthesis (zero silent keep-alive audio)
+  function ensureAudio() {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!audioCtx) {
+      audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(midi, duration = 0.85, gainScale = 1) {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const freq = noteFrequency(midi);
+      const master = ctx.createGain();
+      const peak = Math.min(0.24, 0.2 * gainScale);
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(peak, now + 0.042);
+      master.gain.exponentialRampToValueAtTime(peak * 0.82, now + 0.14);
+      master.gain.setValueAtTime(peak * 0.8, now + Math.max(0.16, duration - 0.14));
+      master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      // Gentle lowpass keeps high notes (C7/D7) sweet and never piercing
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.min(5200, freq * 3.2), now);
+      filter.Q.setValueAtTime(0.7, now);
+      filter.connect(master);
+      master.connect(ctx.destination);
+
+      // Pure sine fundamental + subtle woodwind 2nd/3rd harmonics
+      const osc1 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, now);
+      g1.gain.setValueAtTime(0.92, now);
+      osc1.connect(g1).connect(filter);
+
+      const osc2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      g2.gain.setValueAtTime(midi >= 90 ? 0.06 : 0.12, now);
+      osc2.connect(g2).connect(filter);
+
+      const osc3 = ctx.createOscillator();
+      const g3 = ctx.createGain();
+      osc3.type = 'triangle';
+      osc3.frequency.setValueAtTime(freq * 3, now);
+      g3.gain.setValueAtTime(midi >= 88 ? 0.02 : 0.045, now);
+      osc3.connect(g3).connect(filter);
+
+      // Mild delayed vibrato for a natural human recorder tone
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(4.9, now);
+      lfoGain.gain.setValueAtTime(0.0001, now);
+      lfoGain.gain.linearRampToValueAtTime(freq * 0.0028, now + 0.25);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc1.frequency);
+
+      // Soft tonguing breath transient ("tu-")
+      const breathLen = Math.floor(ctx.sampleRate * 0.055);
+      const buf = ctx.createBuffer(1, breathLen, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < breathLen; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / breathLen);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(4800, freq * 1.9), now);
+      bp.Q.setValueAtTime(2.6, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.09 * gainScale, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+      noise.connect(bp).connect(nGain).connect(master);
+
+      const stopAt = now + duration + 0.03;
+      osc1.start(now); osc2.start(now); osc3.start(now); lfo.start(now); noise.start(now);
+      osc1.stop(stopAt); osc2.stop(stopAt); osc3.stop(stopAt); lfo.stop(stopAt);
+    } catch {
+      // Audio playback errors must never interrupt visual interaction.
+    }
+  }
+
+  function playSuccessChime() {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const notes = [84, 88]; // gentle C6 -> E6
+      notes.forEach((midi, idx) => {
+        const start = t + idx * 0.09;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(noteFrequency(midi), start);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(0.08, start + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.26);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && audioCtx && audioCtx.state === 'running') {
+      audioCtx.suspend().catch(() => {});
+    }
+  });
+
+  function showToast(text) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function svgEl(tag, attrs = {}) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  // Build safe DOM nodes for rich help text allowing only <strong> tags
+  function renderRichText(target, html) {
+    target.replaceChildren();
+    const parts = String(html || '').split(/(<strong>[\s\S]*?<\/strong>)/g);
+    for (const part of parts) {
+      if (part.startsWith('<strong>') && part.endsWith('</strong>')) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(8, -9);
+        target.append(strong);
+      } else if (part) {
+        target.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  // Draw crisp treble staff with exact ledger lines & accidental symbol
+  function renderStaff(svg, note) {
+    svg.replaceChildren();
+    // 5 staff lines: E4 (step 2) at y=94 up to F5 (step 10) at y=46 (12px per line gap = 6px per step)
+    const bottomLineY = 94; // step 2 (E4)
+    const stepToY = step => bottomLineY - (step - 2) * 6;
+
+    // Background staff lines
+    for (let i = 0; i < 5; i++) {
+      const y = bottomLineY - i * 12;
+      svg.append(svgEl('line', {
+        x1: 18, y1: y, x2: 164, y2: y,
+        stroke: '#5a5347', 'stroke-width': 1.25
+      }));
+    }
+
+    // Minimal crisp Treble Clef SVG glyph (self-drawn vector, zero font dependence)
+    const clef = svgEl('path', {
+      d: 'M46 105 C42 108 36 106 36 101 C36 96 42 94 45 98 ' +
+         'L42 40 C42 32 48 26 52 31 C56 36 50 47 42 54 ' +
+         'C34 61 29 70 30 80 C31 90 40 94 48 91 C56 88 58 78 52 72 ' +
+         'C47 67 39 70 38 77 C37 82 41 86 45 86',
+      fill: 'none', stroke: '#2c2a24', 'stroke-width': 2.2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    svg.append(clef);
+    svg.append(svgEl('circle', { cx: 39.5, cy: 103.5, r: 2.3, fill: '#2c2a24' }));
+
+    if (!note) return;
+
+    const pitch = formatPitch(note, state.accPref);
+    const nx = 112;
+    const ny = stepToY(pitch.step);
+    const activeColor = state.system === 'german' ? '#8c5a3c' : '#4c6452';
+
+    // Ledger lines below (C4 => step 0)
+    for (let s = 0; s >= pitch.step; s -= 2) {
+      const ly = stepToY(s);
+      svg.append(svgEl('line', {
+        x1: nx - 16, y1: ly, x2: nx + 16, y2: ly,
+        stroke: '#5a5347', 'stroke-width': 1.4
+      }));
+    }
+    // Ledger lines above (A5 => step 12, C6 => step 14)
+    for (let s = 12; s <= pitch.step; s += 2) {
+      const ly = stepToY(s);
+      svg.append(svgEl('line', {
+        x1: nx - 16, y1: ly, x2: nx + 16, y2: ly,
+        stroke: '#5a5347', 'stroke-width': 1.4
+      }));
+    }
+
+    // Accidental glyph
+    if (pitch.accidental) {
+      const accText = svgEl('text', {
+        x: nx - 20, y: ny + 6,
+        'text-anchor': 'middle',
+        'font-size': 21,
+        'font-weight': 700,
+        fill: activeColor,
+        'font-family': 'Georgia, serif'
+      });
+      accText.textContent = pitch.accidental;
+      svg.append(accText);
+    }
+
+    // Stem direction: down when at or above middle line B4 (step >= 6)
+    const stemDown = pitch.step >= 6;
+    const sx = stemDown ? nx - 7.8 : nx + 7.8;
+    const sy2 = stemDown ? ny + 34 : ny - 34;
+    svg.append(svgEl('line', {
+      x1: sx, y1: ny, x2: sx, y2: sy2,
+      stroke: activeColor, 'stroke-width': 2, 'stroke-linecap': 'round'
+    }));
+
+    // Notehead (tilted quarter-note ellipse)
+    svg.append(svgEl('ellipse', {
+      cx: nx, cy: ny, rx: 9.2, ry: 6.4,
+      transform: `rotate(-18 ${nx} ${ny})`,
+      fill: activeColor
+    }));
+  }
+
+  function renderHoleShape(group, cx, cy, r, val, clipPrefix, isSmall) {
+    const stroke = '#3b2e1e';
+    const closedFill = '#2a251e';
+    const openFill = '#fbf7ed';
+
+    if (val === 1) {
+      group.append(svgEl('circle', {
+        cx, cy, r, fill: closedFill, stroke, 'stroke-width': isSmall ? 1.5 : 1.9,
+        class: 'hole-ring'
+      }));
+    } else if (val === 0) {
+      group.append(svgEl('circle', {
+        cx, cy, r, fill: openFill, stroke, 'stroke-width': isSmall ? 1.5 : 1.9,
+        class: 'hole-ring'
+      }));
+    } else {
+      // Half-hole: cleanly split vertical half (left closed, right open)
+      const clipId = clipPrefix;
+      const defs = document.getElementById('recorderSvg').querySelector('defs');
+      let clip = defs.querySelector('#' + clipId);
+      if (clip) clip.remove();
+      clip = svgEl('clipPath', { id: clipId });
+      clip.append(svgEl('rect', { x: cx - r - 1, y: cy - r - 1, width: r + 1, height: (r + 1) * 2 }));
+      defs.append(clip);
+
+      group.append(svgEl('circle', {
+        cx, cy, r, fill: openFill, stroke, 'stroke-width': isSmall ? 1.5 : 1.9,
+        class: 'hole-ring'
+      }));
+      group.append(svgEl('circle', {
+        cx, cy, r: r - 0.6, fill: closedFill, 'clip-path': `url(#${clipId})`
+      }));
+      group.append(svgEl('line', {
+        x1: cx, y1: cy - r + 0.8, x2: cx, y2: cy + r - 0.8,
+        stroke, 'stroke-width': 1.2
+      }));
+    }
+  }
+
+  function stateLabel(val) {
+    const t = dict();
+    if (val === 1) return t.holeStateClosed;
+    if (val === 0.5) return t.holeStateHalf;
+    return t.holeStateOpen;
+  }
+
+  function renderRecorder() {
+    const t = dict();
+    const layer = document.getElementById('holesLayer');
+    const stamp = document.getElementById('recorderStamp');
+    stamp.textContent = state.system === 'german' ? 'G' : 'B';
+
+    document.getElementById('labelBackThumb').textContent = t.backThumb;
+    document.getElementById('labelLeftHand').textContent = t.leftHand;
+    document.getElementById('labelRightHand').textContent = t.rightHand;
+
+    layer.replaceChildren();
+    const diffSet = new Set(state.mode === 'quiz' && state.quizChecked ? state.quizDiffs.map(d => d.index) : []);
+
+    for (const meta of HOLE_META) {
+      const val = state.holes[meta.index];
+      const cx = meta.index === 0 ? 50 : 130;
+      const cy = meta.y;
+      const isThumb = meta.index === 0;
+      const r = isThumb ? 15 : 11.5;
+
+      const g = svgEl('g', {
+        class: 'hole-btn',
+        role: 'button',
+        tabindex: '0',
+        'data-hole': String(meta.index),
+        'aria-label': `#${meta.index}: ${stateLabel(val)}`
+      });
+
+      // Invisible generous touch hit target (>= 44px equivalent)
+      g.append(svgEl('circle', { cx, cy, r: isThumb ? 28 : 22, class: 'hole-hit' }));
+      g.append(svgEl('circle', { cx, cy, r: isThumb ? 20 : 16.5, class: 'hole-focus' }));
+
+      if (meta.double) {
+        // Real double hole: left sub-hole + right sub-hole
+        const subR = 7.4;
+        const leftClosed = val >= 0.5 ? 1 : 0;
+        const rightClosed = val === 1 ? 1 : 0;
+        g.append(svgEl('circle', {
+          cx: cx - 7.8, cy, r: subR,
+          fill: leftClosed ? '#2a251e' : '#fbf7ed',
+          stroke: '#3b2e1e', 'stroke-width': 1.7, class: 'hole-ring'
+        }));
+        g.append(svgEl('circle', {
+          cx: cx + 7.8, cy, r: subR,
+          fill: rightClosed ? '#2a251e' : '#fbf7ed',
+          stroke: '#3b2e1e', 'stroke-width': 1.7, class: 'hole-ring'
+        }));
+      } else {
+        renderHoleShape(g, cx, cy, r, val, `half-clip-${meta.index}`, false);
+      }
+
+      // Highlight ring for quiz errors or hints
+      if (diffSet.has(meta.index)) {
+        g.append(svgEl('circle', { cx, cy, r: isThumb ? 21 : 19, class: 'hole-diff-ring' }));
+      } else if (state.mode === 'quiz' && state.quizHintHole === meta.index) {
+        g.append(svgEl('circle', { cx, cy, r: isThumb ? 21 : 19, class: 'hole-hint-ring' }));
+      }
+
+      // Small hole number outside the hole
+      const numLabel = svgEl('text', {
+        x: isThumb ? cx : 84,
+        y: isThumb ? cy + 36 : cy + 4,
+        'text-anchor': isThumb ? 'middle' : 'end',
+        class: 'hole-num'
+      });
+      numLabel.textContent = String(meta.index);
+      g.append(numLabel);
+
+      // Click / keyboard toggle
+      g.addEventListener('click', () => onHoleToggle(meta.index));
+      g.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onHoleToggle(meta.index);
+        }
+      });
+
+      layer.append(g);
+    }
+  }
+
+  function onHoleToggle(index) {
+    const meta = HOLE_META[index];
+    const cur = state.holes[index];
+    let next;
+    if (meta.canHalf) {
+      // 0 -> 1 -> 0.5 -> 0
+      next = cur === 0 ? 1 : cur === 1 ? 0.5 : 0;
+    } else {
+      next = cur === 0 ? 1 : 0;
+    }
+    state.holes[index] = next;
+
+    if (state.mode === 'explore') {
+      const matched = findNotesByFingering(state.holes, state.system);
+      if (matched.length) {
+        state.noteId = matched[0].id;
+        saveState();
+        playTone(matched[0].midi, 0.72);
+      }
+      renderAll();
+    } else {
+      // Quiz mode: clear previous feedback mark for adjusted hole
+      state.quizChecked = false;
+      state.quizSolved = false;
+      state.quizDiffs = [];
+      state.quizHintHole = -1;
+      document.getElementById('quizFeedback').textContent = '';
+      document.getElementById('quizFeedback').className = 'quiz-feedback';
+      renderRecorder();
+    }
+  }
+
+  function selectNote(noteId, shouldPlay = true) {
+    const note = resolveNote(noteId);
+    if (!note) return;
+    state.noteId = note.id;
+    state.holes = note[state.system].slice();
+    saveState();
+    renderAll();
+    if (shouldPlay) playTone(note.midi, 0.85);
+  }
+
+  function renderNoteButtons() {
+    const naturalBox = document.getElementById('naturalKeys');
+    const accBox = document.getElementById('accidentalKeys');
+    naturalBox.replaceChildren();
+    accBox.replaceChildren();
+
+    const matched = findNotesByFingering(state.holes, state.system);
+    const activeId = matched.length ? matched[0].id : null;
+
+    for (const note of RECORDER_NOTES) {
+      const pitch = formatPitch(note, state.accPref);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'note-key' + (note.acc ? ' acc-key' : '') + (note.diff ? ' is-diff' : '') + (note.exam ? ' is-exam' : '');
+      btn.setAttribute('aria-pressed', activeId === note.id ? 'true' : 'false');
+      if (note.diff) btn.title = dict().diffBadge;
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'k-name';
+      nameSpan.textContent = pitch.name;
+
+      const solSpan = document.createElement('span');
+      solSpan.className = 'k-sol';
+      solSpan.textContent = pitch.solfege;
+
+      btn.append(nameSpan, solSpan);
+      btn.addEventListener('click', () => selectNote(note.id, true));
+
+      if (note.acc) accBox.append(btn);
+      else naturalBox.append(btn);
+    }
+  }
+
+  function renderExploreReadout() {
+    const t = dict();
+    const matched = findNotesByFingering(state.holes, state.system);
+    const note = matched.length ? matched[0] : null;
+    const customHint = document.getElementById('customHint');
+    const diffBadge = document.getElementById('diffBadge');
+    const examBadge = document.getElementById('examBadge');
+
+    if (note) {
+      const pitch = formatPitch(note, state.accPref);
+      document.getElementById('noteName').textContent = pitch.name;
+      document.getElementById('noteSolfege').textContent = pitch.solfege;
+      document.getElementById('noteWritten').textContent = `${t.writtenPrefix} ${pitch.writtenName}`;
+      document.getElementById('noteFreq').textContent = `${Math.round(noteFrequency(note.midi))} Hz`;
+      diffBadge.hidden = !note.diff;
+      examBadge.hidden = !note.exam;
+      customHint.hidden = true;
+      renderStaff(document.getElementById('staffSvg'), note);
+    } else {
+      document.getElementById('noteName').textContent = '—';
+      document.getElementById('noteSolfege').textContent = t.customFingering;
+      document.getElementById('noteWritten').textContent = `${t.soundingPrefix}: —`;
+      document.getElementById('noteFreq').textContent = '— Hz';
+      diffBadge.hidden = true;
+      examBadge.hidden = true;
+      customHint.hidden = false;
+      renderStaff(document.getElementById('staffSvg'), null);
+    }
+    renderNoteButtons();
+  }
+
+  function pickNextQuizNote(avoidId = '') {
+    const pool = getQuizPool(state.quizPool);
+    const candidates = pool.length > 1 ? pool.filter(n => n.id !== avoidId) : pool;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    state.quizTargetId = chosen.id;
+    state.holes = [0, 0, 0, 0, 0, 0, 0, 0];
+    state.quizChecked = false;
+    state.quizSolved = false;
+    state.quizDiffs = [];
+    state.quizHintHole = -1;
+    const fb = document.getElementById('quizFeedback');
+    fb.textContent = '';
+    fb.className = 'quiz-feedback';
+    renderAll();
+  }
+
+  function actionWord(val) {
+    const t = dict();
+    if (val === 1) return t.quizHoleClose;
+    if (val === 0.5) return t.quizHoleHalf;
+    return t.quizHoleOpen;
+  }
+
+  function renderQuizPanel() {
+    const t = dict();
+    const note = resolveNote(state.quizTargetId) || getQuizPool(state.quizPool)[0];
+    const pitch = formatPitch(note, state.accPref);
+    document.getElementById('quizNoteName').textContent = pitch.name;
+    document.getElementById('quizSolfege').textContent = pitch.solfege;
+    document.getElementById('quizWritten').textContent = `${t.writtenPrefix} ${pitch.writtenName}`;
+    document.getElementById('quizDiffBadge').hidden = !note.diff;
+    document.getElementById('quizPool').value = state.quizPool;
+    document.getElementById('quizStreakNum').textContent = String(state.quizStreak);
+    document.getElementById('quizBestNum').textContent = String(state.quizBest);
+    renderStaff(document.getElementById('quizStaffSvg'), note);
+  }
+
+  function checkQuizAnswer() {
+    const t = dict();
+    const note = resolveNote(state.quizTargetId);
+    if (!note) return;
+    const expected = note[state.system];
+    const diffs = compareFingering(state.holes, expected);
+    const fb = document.getElementById('quizFeedback');
+
+    state.quizChecked = true;
+    state.quizDiffs = diffs;
+
+    if (diffs.length === 0) {
+      if (!state.quizSolved) {
+        state.quizSolved = true;
+        state.quizStreak += 1;
+        if (state.quizStreak > state.quizBest) state.quizBest = state.quizStreak;
+        saveState();
+      }
+      fb.textContent = `${t.quizCorrect} ${formatPitch(note, state.accPref).name}`;
+      fb.className = 'quiz-feedback is-ok';
+      playTone(note.midi, 0.78);
+      setTimeout(() => playSuccessChime(), 160);
+    } else {
+      state.quizStreak = 0;
+      const summary = diffs.slice(0, 3).map(d => `#${d.index} ${actionWord(d.expected)}`).join(' · ');
+      fb.textContent = `${t.quizTryAgain} ${summary}${diffs.length > 3 ? ' …' : ''}`;
+      fb.className = 'quiz-feedback is-warn';
+    }
+    renderQuizPanel();
+    renderRecorder();
+  }
+
+  function giveQuizHint() {
+    const t = dict();
+    const note = resolveNote(state.quizTargetId);
+    if (!note) return;
+    const diffs = compareFingering(state.holes, note[state.system]);
+    const fb = document.getElementById('quizFeedback');
+    if (diffs.length === 0) {
+      fb.textContent = t.quizHintDone;
+      fb.className = 'quiz-feedback is-ok';
+      state.quizHintHole = -1;
+    } else {
+      const first = diffs[0];
+      state.quizHintHole = first.index;
+      fb.textContent = t.quizHintMsg
+        .replace('{n}', String(first.index))
+        .replace('{action}', actionWord(first.expected));
+      fb.className = 'quiz-feedback';
+    }
+    renderRecorder();
+  }
+
+  function renderVersionCredit() {
+    const el = document.getElementById('version');
+    if (!el) return;
+    const ver = typeof RELEASE === 'string' ? RELEASE : 'v001';
+    el.replaceChildren();
+    el.append(document.createTextNode(`${ver} · Beta `));
+    const tail = document.createElement('span');
+    tail.className = 'credit-tail';
+    tail.textContent = 'by TaiOne';
+    el.append(tail);
+  }
+
+  function updateLinks() {
+    const ver = typeof RELEASE === 'string' ? RELEASE : 'v001';
+    const fb = document.getElementById('feedback');
+    if (fb) {
+      fb.setAttribute('href', `${FEEDBACK_BASE}?app=recorder-board&v=${encodeURIComponent(ver)}&lang=${encodeURIComponent(state.lang)}`);
+    }
+    const other = document.getElementById('otherApps');
+    if (other) {
+      other.setAttribute('href', OTHER_APPS_URL);
+      other.setAttribute('aria-label', `${dict().otherApps}`);
+    }
+  }
+
+  function applyLanguage() {
+    const t = dict();
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appTitle;
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', t.appDesc);
+
+    for (const el of document.querySelectorAll('[data-text]')) {
+      const key = el.dataset.text;
+      if (t[key]) el.textContent = t[key];
+    }
+    for (const el of document.querySelectorAll('[data-rich]')) {
+      const key = el.dataset.rich;
+      if (t[key]) renderRichText(el, t[key]);
+    }
+    for (const el of document.querySelectorAll('[data-aria-label]')) {
+      const key = el.dataset.ariaLabel;
+      if (t[key]) el.setAttribute('aria-label', t[key]);
+    }
+
+    document.getElementById('help').setAttribute('aria-label', t.help);
+    document.getElementById('close').setAttribute('aria-label', t.close);
+    document.getElementById('language').setAttribute('aria-label', t.language);
+
+    const sel = document.getElementById('language');
+    if (sel.options.length === 0) {
+      const autoOpt = document.createElement('option');
+      autoOpt.value = '';
+      sel.append(autoOpt);
+      for (const [code, entry] of Object.entries(messages)) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = entry.name;
+        sel.append(opt);
+      }
+    }
+    sel.options[0].textContent = t.auto;
+    sel.value = state.manualLang;
+
+    updateLinks();
+    renderVersionCredit();
+    renderAll();
+  }
+
+  function renderAll() {
+    document.body.classList.toggle('sys-german', state.system === 'german');
+    document.getElementById('sysBaroque').setAttribute('aria-pressed', state.system === 'baroque' ? 'true' : 'false');
+    document.getElementById('sysGerman').setAttribute('aria-pressed', state.system === 'german' ? 'true' : 'false');
+    document.getElementById('modeExplore').setAttribute('aria-pressed', state.mode === 'explore' ? 'true' : 'false');
+    document.getElementById('modeQuiz').setAttribute('aria-pressed', state.mode === 'quiz' ? 'true' : 'false');
+
+    const isQuiz = state.mode === 'quiz';
+    document.getElementById('explorePanel').hidden = isQuiz;
+    document.getElementById('quizPanel').hidden = !isQuiz;
+
+    renderRecorder();
+    if (isQuiz) renderQuizPanel();
+    else renderExploreReadout();
+  }
+
+  function buildShareUrl() {
+    const base = location.origin && location.origin !== 'null'
+      ? location.origin + location.pathname
+      : 'https://peterkuo.github.io/recorder-board/';
+    const params = new URLSearchParams();
+    params.set('sys', state.system);
+    params.set('mode', state.mode);
+    params.set('note', state.mode === 'quiz' ? state.quizTargetId : state.noteId);
+    if (state.mode === 'quiz') params.set('pool', state.quizPool);
+    return `${base}#${params.toString()}`;
+  }
+
+  async function handleShare() {
+    const url = buildShareUrl();
+    const title = dict().appTitle;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(dict().copied);
+    } catch {
+      // Fallback copy via temporary input
+      try {
+        const tmp = document.createElement('input');
+        tmp.value = url;
+        tmp.setAttribute('readonly', '');
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.append(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        showToast(dict().copied);
+      } catch {
+        showToast(dict().copyFailed);
+      }
+    }
+  }
+
+  function stepNote(delta) {
+    const idx = RECORDER_NOTES.findIndex(n => n.id === state.noteId);
+    const nextIdx = Math.max(0, Math.min(RECORDER_NOTES.length - 1, (idx < 0 ? 0 : idx) + delta));
+    selectNote(RECORDER_NOTES[nextIdx].id, true);
+  }
+
+  function initEvents() {
+    const dialog = document.querySelector('dialog');
+    document.getElementById('help').addEventListener('click', () => dialog.showModal());
+    const errBanner = document.getElementById('errorReload');
+    errBanner.addEventListener('click', () => {
+      window.location.assign(window.location.href);
+    });
+
+    document.getElementById('language').addEventListener('change', e => {
+      state.manualLang = e.target.value;
+      state.lang = state.manualLang || detectLanguage(navigator.languages, navigator.language);
+      saveState();
+      applyLanguage();
+    });
+
+    document.getElementById('sysBaroque').addEventListener('click', () => {
+      if (state.system === 'baroque') return;
+      state.system = 'baroque';
+      if (state.mode === 'explore') {
+        const n = resolveNote(state.noteId);
+        if (n) state.holes = n.baroque.slice();
+      } else {
+        state.quizChecked = false;
+        state.quizDiffs = [];
+        state.quizHintHole = -1;
+      }
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('sysGerman').addEventListener('click', () => {
+      if (state.system === 'german') return;
+      state.system = 'german';
+      if (state.mode === 'explore') {
+        const n = resolveNote(state.noteId);
+        if (n) state.holes = n.german.slice();
+      } else {
+        state.quizChecked = false;
+        state.quizDiffs = [];
+        state.quizHintHole = -1;
+      }
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('modeExplore').addEventListener('click', () => {
+      state.mode = 'explore';
+      const n = resolveNote(state.noteId);
+      if (n) state.holes = n[state.system].slice();
+      renderAll();
+    });
+
+    document.getElementById('modeQuiz').addEventListener('click', () => {
+      state.mode = 'quiz';
+      pickNextQuizNote('');
+    });
+
+    document.getElementById('shareBtn').addEventListener('click', handleShare);
+
+    document.getElementById('clearHolesBtn').addEventListener('click', () => {
+      state.holes = [0, 0, 0, 0, 0, 0, 0, 0];
+      state.quizChecked = false;
+      state.quizDiffs = [];
+      state.quizHintHole = -1;
+      if (state.mode === 'quiz') {
+        document.getElementById('quizFeedback').textContent = '';
+        document.getElementById('quizFeedback').className = 'quiz-feedback';
+      }
+      renderAll();
+    });
+
+    document.getElementById('playBtn').addEventListener('click', () => {
+      const matched = findNotesByFingering(state.holes, state.system);
+      const target = matched[0] || resolveNote(state.noteId);
+      if (target) playTone(target.midi, 0.9);
+    });
+
+    document.getElementById('enharmonicBtn').addEventListener('click', () => {
+      state.accPref = state.accPref === 'sharp' ? 'flat' : 'sharp';
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('prevNoteBtn').addEventListener('click', () => stepNote(-1));
+    document.getElementById('nextNoteBtn').addEventListener('click', () => stepNote(1));
+
+    document.getElementById('quizPool').addEventListener('change', e => {
+      const val = e.target.value;
+      if (val === 'basic' || val === 'exam' || val === 'all') {
+        state.quizPool = val;
+        saveState();
+        pickNextQuizNote(state.quizTargetId);
+      }
+    });
+    document.getElementById('quizCheckBtn').addEventListener('click', checkQuizAnswer);
+    document.getElementById('quizHintBtn').addEventListener('click', giveQuizHint);
+    document.getElementById('quizListenBtn').addEventListener('click', () => {
+      const n = resolveNote(state.quizTargetId);
+      if (n) playTone(n.midi, 0.9);
+    });
+    document.getElementById('quizNextBtn').addEventListener('click', () => pickNextQuizNote(state.quizTargetId));
+
+    // Keyboard shortcuts (ignored while typing inside controls)
+    document.addEventListener('keydown', e => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '?' && !dialog.open) {
+        e.preventDefault();
+        dialog.showModal();
+        return;
+      }
+      if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (state.mode === 'explore') {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepNote(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); stepNote(1); }
+        else if (e.key === ' ' && tag !== 'BUTTON' && e.target?.getAttribute?.('role') !== 'button') {
+          e.preventDefault();
+          const matched = findNotesByFingering(state.holes, state.system);
+          if (matched[0]) playTone(matched[0].midi, 0.9);
+        }
+      }
+    });
+  }
+
+  function init() {
+    loadState();
+    applyHashParams();
+
+    const params = new URLSearchParams(location.search);
+    const urlLang = matchLanguage(params.get('lang'));
+    state.lang = urlLang || state.manualLang || detectLanguage(navigator.languages, navigator.language);
+
+    const startNote = resolveNote(state.noteId) || resolveNote(DEFAULT_NOTE_ID);
+    state.noteId = startNote.id;
+    state.holes = startNote[state.system].slice();
+
+    if (state.mode === 'quiz') {
+      const pool = getQuizPool(state.quizPool);
+      state.quizTargetId = pool.some(n => n.id === state.noteId) ? state.noteId : pool[0].id;
+      state.holes = [0, 0, 0, 0, 0, 0, 0, 0];
+    }
+
+    initEvents();
+    applyLanguage();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+})();
+</script>
+</body>
+</html>

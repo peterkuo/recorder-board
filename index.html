@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f6f2e8">
+  <meta name="description" content="Interactive wooden 8-hole soprano recorder fingering chart with Baroque (English) and German switching, WebAudio tone, staff notation, and fingering quiz.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Soprano Recorder Chart">
+  <meta property="og:description" content="Interactive wooden 8-hole soprano recorder fingering chart (C5–D7) with Baroque/German toggle, half-hole support, soft WebAudio tone, and fingering quiz.">
+  <title>Soprano Recorder Chart</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./recorder-data.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorNotice">Something unexpected happened.</span>
+    <button id="errorReload" type="button" data-text="errorReload">Reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">Soprano Recorder Chart</strong>
+        <small id="version" class="version-credit" dir="ltr"></small>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="control-strip" aria-label="Controls">
+      <div class="segmented system-switch" role="group" data-aria-label="systemLabel">
+        <button id="sysBaroque" type="button" class="seg-btn" aria-pressed="true" data-text="baroque">Baroque (English · B)</button>
+        <button id="sysGerman" type="button" class="seg-btn" aria-pressed="false" data-text="german">German (G)</button>
+      </div>
+      <div class="strip-right">
+        <div class="segmented mode-switch" role="group" data-aria-label="modeLabel">
+          <button id="modeExplore" type="button" class="seg-btn" aria-pressed="true" data-text="modeExplore">Explore</button>
+          <button id="modeQuiz" type="button" class="seg-btn" aria-pressed="false" data-text="modeQuiz">Quiz</button>
+        </div>
+        <button id="shareBtn" type="button" class="icon-btn" data-aria-label="share">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="2.6"/>
+            <circle cx="6" cy="12" r="2.6"/>
+            <circle cx="18" cy="19" r="2.6"/>
+            <line x1="8.3" y1="10.7" x2="15.7" y2="6.3"/>
+            <line x1="8.3" y1="13.3" x2="15.7" y2="17.7"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+      </div>
+    </nav>
+
+    <section class="workspace" aria-label="Recorder workbench">
+      <div class="card recorder-panel" dir="ltr">
+        <div class="recorder-stage" id="recorderStage">
+          <svg id="recorderSvg" viewBox="0 0 240 580" role="img" aria-label="8-hole wooden soprano recorder">
+            <defs>
+              <linearGradient id="woodBody" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ebd2ab"/>
+                <stop offset="28%" stop-color="#e1bd87"/>
+                <stop offset="72%" stop-color="#c99c63"/>
+                <stop offset="100%" stop-color="#aa7c47"/>
+              </linearGradient>
+              <linearGradient id="woodBeak" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#e6c89c"/>
+                <stop offset="55%" stop-color="#cfa36b"/>
+                <stop offset="100%" stop-color="#a27441"/>
+              </linearGradient>
+              <linearGradient id="ivoryRing" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#fbf7ed"/>
+                <stop offset="50%" stop-color="#efe6d3"/>
+                <stop offset="100%" stop-color="#d5c8ad"/>
+              </linearGradient>
+              <clipPath id="clipBody">
+                <path d="M104 42 C104 20 156 20 156 42 L160 112 L156 122 L155 496 L160 518 C161 530 158 544 148 548 L112 548 C102 544 99 530 100 518 L105 496 L104 122 L100 112 Z"/>
+              </clipPath>
+              <filter id="softShadow" x="-15%" y="-5%" width="130%" height="112%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#4e3d24" flood-opacity="0.16"/>
+              </filter>
+            </defs>
+
+            <!-- Hand grouping brackets -->
+            <g class="hand-guides" aria-hidden="true">
+              <path d="M174 180 L182 180 L182 304 L174 304" fill="none" stroke="#9e927c" stroke-width="1.3"/>
+              <text id="labelLeftHand" x="190" y="246" class="guide-label" font-size="11.5" fill="#665f52">Left</text>
+              <path d="M174 328 L182 328 L182 504 L174 504" fill="none" stroke="#9e927c" stroke-width="1.3"/>
+              <text id="labelRightHand" x="190" y="420" class="guide-label" font-size="11.5" fill="#665f52">Right</text>
+            </g>
+
+            <!-- Back thumb hole callout -->
+            <g class="thumb-callout" aria-hidden="true">
+              <line x1="78" y1="156" x2="104" y2="156" stroke="#8a7c66" stroke-width="1.3" stroke-dasharray="3 3"/>
+              <text id="labelBackThumb" x="50" y="122" text-anchor="middle" class="guide-label" font-size="11" fill="#665f52">Back · 0</text>
+            </g>
+
+            <!-- Wooden recorder silhouette -->
+            <g filter="url(#softShadow)">
+              <path d="M104 42 C104 20 156 20 156 42 L160 112 L156 122 L155 496 L160 518 C161 530 158 544 148 548 L112 548 C102 544 99 530 100 518 L105 496 L104 122 L100 112 Z" fill="url(#woodBody)" stroke="#8c6234" stroke-width="1.4"/>
+              <!-- Subtle wood grain lines -->
+              <g clip-path="url(#clipBody)" opacity="0.22" stroke="#7d5428" stroke-width="0.9" fill="none">
+                <path d="M114 30 C112 160 117 310 113 546"/>
+                <path d="M124 28 C126 190 121 340 125 546"/>
+                <path d="M137 28 C139 170 134 360 138 546"/>
+                <path d="M147 34 C145 200 149 380 146 546"/>
+              </g>
+              <!-- Specular highlight -->
+              <rect x="111" y="42" width="7" height="494" rx="3.5" fill="#fff7e6" opacity="0.26"/>
+              <!-- Windway tip -->
+              <ellipse cx="130" cy="27" rx="14" ry="4.5" fill="#4f3720"/>
+              <!-- Labium (window) -->
+              <rect x="118" y="84" width="24" height="24" rx="3" fill="#4b341d" stroke="#855a2e" stroke-width="1"/>
+              <path d="M119 98 L141 98 L142 108 L118 108 Z" fill="#b48349"/>
+              <line x1="118" y1="98" x2="142" y2="98" stroke="#2c1d10" stroke-width="1.2"/>
+              <!-- Joint rings -->
+              <rect x="102" y="118" width="56" height="9" rx="3" fill="url(#ivoryRing)" stroke="#9a8b72" stroke-width="0.9"/>
+              <rect x="103" y="460" width="54" height="8" rx="3" fill="url(#ivoryRing)" stroke="#9a8b72" stroke-width="0.9"/>
+              <!-- Bore bottom shadow -->
+              <rect x="110" y="542" width="40" height="6" rx="3" fill="#714c27" opacity="0.45"/>
+            </g>
+
+            <!-- System stamp on headjoint -->
+            <text id="recorderStamp" x="130" y="154" text-anchor="middle" font-size="13" font-weight="700" fill="#5e4120" opacity="0.82">B</text>
+
+            <!-- Interactive holes layer rendered by app.js -->
+            <g id="holesLayer"></g>
+          </svg>
+        </div>
+
+        <div class="recorder-footer">
+          <p class="hole-tip" data-text="holeTip">Tap holes to play. Holes 0, 6 &amp; 7 cycle open → closed → half.</p>
+          <button id="clearHolesBtn" type="button" class="text-btn" data-text="clearHoles">All open</button>
+        </div>
+      </div>
+
+      <div class="side-column">
+        <!-- Explore panel -->
+        <div id="explorePanel" class="stack">
+          <div class="card readout-card">
+            <div class="staff-wrap" dir="ltr">
+              <svg id="staffSvg" viewBox="0 0 180 132" role="img" aria-label="Treble staff"></svg>
+            </div>
+            <div class="note-readout">
+              <div class="note-head">
+                <span id="noteName" class="note-name" dir="ltr">F5</span>
+                <span id="noteSolfege" class="note-solfege">Fa</span>
+              </div>
+              <div class="note-sub">
+                <span id="noteWritten" class="note-meta" dir="ltr">Written F4</span>
+                <span class="dot-sep" aria-hidden="true">·</span>
+                <span id="noteFreq" class="note-freq" dir="ltr">698 Hz</span>
+              </div>
+              <div class="badge-row">
+                <span id="diffBadge" class="badge badge-diff" data-text="diffBadge" hidden>Baroque ≠ German</span>
+                <span id="examBadge" class="badge badge-exam" data-text="examMark" hidden>Common exam note</span>
+              </div>
+              <p id="customHint" class="custom-hint" data-text="customHint" hidden>No standard C5–D7 match. Adjust holes to match a note.</p>
+              <div class="readout-actions">
+                <button id="playBtn" type="button" class="primary-btn">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                    <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
+                  </svg>
+                  <span data-text="play">Play tone</span>
+                </button>
+                <button id="enharmonicBtn" type="button" class="chip-btn" data-aria-label="enharmonicToggle">♯ / ♭</button>
+                <button id="prevNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="prevNote">‹</button>
+                <button id="nextNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="nextNote">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card picker-card">
+            <div class="picker-group">
+              <div class="picker-title" data-text="naturalNotes">Natural notes</div>
+              <div id="naturalKeys" class="note-grid" dir="ltr"></div>
+            </div>
+            <div class="picker-group">
+              <div class="picker-title" data-text="accidentalNotes">Sharps &amp; flats</div>
+              <div id="accidentalKeys" class="note-grid" dir="ltr"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz panel -->
+        <div id="quizPanel" class="card quiz-card" hidden>
+          <div class="quiz-top">
+            <label class="quiz-range">
+              <span data-text="quizPoolLabel">Range</span>
+              <select id="quizPool">
+                <option value="basic" data-text="quizBasic">Basic (C5–D6)</option>
+                <option value="exam" data-text="quizExam">Exam (F, ♯F, ♭B…)</option>
+                <option value="all" data-text="quizAll">Full (C5–D7)</option>
+              </select>
+            </label>
+            <div class="score-strip" dir="ltr">
+              <span class="score-chip"><span data-text="quizStreak">Streak</span> <strong id="quizStreakNum">0</strong></span>
+              <span class="score-chip"><span data-text="quizBest">Best</span> <strong id="quizBestNum">0</strong></span>
+            </div>
+          </div>
+
+          <div class="quiz-target">
+            <div class="staff-wrap" dir="ltr">
+              <svg id="quizStaffSvg" viewBox="0 0 180 132" role="img" aria-label="Quiz note staff"></svg>
+            </div>
+            <div class="quiz-target-info">
+              <p class="quiz-prompt" data-text="quizPrompt">Cover the holes for:</p>
+              <div class="note-head">
+                <span id="quizNoteName" class="note-name" dir="ltr">F5</span>
+                <span id="quizSolfege" class="note-solfege">Fa</span>
+              </div>
+              <span id="quizWritten" class="note-meta" dir="ltr">Written F4</span>
+              <span id="quizDiffBadge" class="badge badge-diff" data-text="diffBadge" hidden>Baroque ≠ German</span>
+            </div>
+          </div>
+
+          <p id="quizFeedback" class="quiz-feedback" role="status" aria-live="polite"></p>
+
+          <div class="quiz-actions">
+            <button id="quizCheckBtn" type="button" class="primary-btn" data-text="quizCheck">Check</button>
+            <button id="quizHintBtn" type="button" class="chip-btn" data-text="quizHint">Hint</button>
+            <button id="quizListenBtn" type="button" class="chip-btn" data-text="quizListen">Hear note</button>
+            <button id="quizNextBtn" type="button" class="chip-btn" data-text="quizNext">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <div class="help-body">
+      <h3 data-text="helpIntroTitle">Check your recorder stamp</h3>
+      <p data-rich="helpIntro"></p>
+      <h3 data-text="helpUseTitle">How to practice</h3>
+      <p data-rich="helpUse"></p>
+      <h3 data-text="helpNotationTitle">Staff notation note</h3>
+      <p data-rich="helpNotation"></p>
+      <h3 data-text="helpAudioTitle">Audio &amp; shortcuts</h3>
+      <p data-rich="helpAudio"></p>
+      <h3 data-text="helpPrivacyTitle">Offline &amp; privacy</h3>
+      <p data-rich="helpPrivacy"></p>
+    </div>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="recorder-board.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" data-text="otherApps" target="_blank" rel="noopener noreferrer">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=recorder-board&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
