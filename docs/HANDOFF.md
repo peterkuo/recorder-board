@@ -8,7 +8,7 @@
 - 使用者授權全自動建立、驗收、Git 本機提交、GitHub 公開倉與 Pages 發布、投遞箱排入公開目錄與標準收尾。
 - 視覺嚴守 `TASTE.md`：清爽無印原木教具風、零 emoji 圖示、零廉價卡通插畫、零外部 CDN、≥44px 觸控熱區、`tabular-nums` 零抖動。
 - 分享按鈕依 R053 屬「帶參數查詢／互動練習型工具」，放置於主頁副控制列右側（`#sys=&mode=&note=&pool=`）。
-- 當前標記為 `v001 · Beta`（`version.js` 嚴格保持 `const RELEASE = 'v001';`）。
+- 當前標記為 `v002 · Beta`（`version.js` 嚴格保持 `const RELEASE = 'v002';`）。
 
 ## 檔案分工、資料保存、版本與快取機制
 - `index.html` / `style.css` / `app.js`：主介面、響應式原木教具樣式、SVG 互動指笛與五線譜、WebAudio 柔和直笛合成、出題按孔練習。
@@ -22,6 +22,10 @@
 - `docs/RIGHTS.md` 已逐項登錄原創程式、SVG、圖示與演算法音色。
 
 ## 本次更新的通用偏好與範本同步狀態
+- 2026-12-26（`v002`）：依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕：
+  1. **手機同屏免捲動與熱區（R100）**：將 `#language` 移入說明視窗 `<dialog>` 讓 `.topbar` 恆定單行；`<=820px` 改為左直笛＋右讀數／測驗卡並排（`picker-card` 跨滿第二列），緊縮 `#recorderSvg` `viewBox` 並將 `.hole-hit` 放大至縮放後仍 `≥44px`。
+  2. **關鍵微互動 Bug 修繕**：Explore 無效指法時停用 `#playBtn` 絕不誤播舊音；`playTone()` 改為單音搶佔（25ms 淡出前音避免疊音）；`#enharmonicBtn` 改為三段循環 `auto → ♯ → ♭` 附狀態高亮與 toast 回饋；`#modeExplore` / `#modeQuiz` 重複點擊不重置；Quiz `Hint` 輪詢全部錯孔，並補上 `0–7` / `Space` / `Enter` 快捷鍵。
+  3. **傳播語境、圖例與 Top Layer Toast（R098）**：`handleShare()` 依制式與當前音名組出帶課堂語境的分享文字；`.picker-card` 補上差異音橘點與考音底線圖例；`#toast` 升級 `popover="manual"`。
 - 2026-12-25：以 `webapp-kit` 最新規範建立首版 `v001 · Beta`（已核對 `AGENTS.md`、`TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md`）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
@@ -48,11 +52,11 @@ node tools/smoke.mjs
 - GoatCounter 僅於正式站連線開啟時送出固定路徑 `/recorder-board/` 瀏覽計數；無額外搜尋驗證標籤。
 
 ## 已測項目與結果、實機待測項目
-- `node --test tools/verify.mjs`：19 / 19 通過（含巴洛克 B vs 德式 G 27 音指法唯一性、反查與 F/F♯ 核心斷言）。
-- `stability-lint.mjs recorder-board`：0 error, 0 warn。
-- `stability-smoke.mjs recorder-board`：5 / 5 通過（clean-load、corrupt-storage、3 viewports、offline、rapid-clicks）。
-- `knowledge-check.mjs recorder-board`：0 error, 0 warn。
-- 瀏覽器深層驗證（桌面 `1280×800`、手機 `390×844`、`zh-TW`/`en`/`de`/`ar` RTL、`file://` `offline.html`）：0 error、0 水平溢位、38 顆可見按鈕最小高度均 ≥ 44px。
+- `v002` 自動化驗收（2026-12-26）：
+  - `node --test tools/verify.mjs`：19 / 19 通過（含重建 `offline.html`、`v002` 單檔一致性與 18 語系檢查）。
+  - `stability-lint.mjs recorder-board`：0 error, 0 warn（已解 R098 toast-not-top-layer 警告）。
+  - `stability-smoke.mjs recorder-board`：5 / 5 通過（clean-load、corrupt-storage、3 viewports、offline、rapid-clicks）。
+  - `node tools/smoke.mjs`：5 / 5 通過。
 - 實機待測：iOS Safari（靜音側鍵與 WebAudio 音量、加入主畫面、半按孔雙指觸控手感）與 Android Chrome 安裝啟動。
 
 ## 已知限制與下一步

@@ -27,6 +27,7 @@
   };
 
   let audioCtx = null;
+  let activeVoice = null;
   let toastTimer = null;
 
   // Global error escape hatch (never leave a dead white screen)
@@ -122,10 +123,30 @@
     return audioCtx;
   }
 
+  function stopActiveVoice(ctx) {
+    if (!activeVoice) return;
+    const prev = activeVoice;
+    activeVoice = null;
+    try {
+      const now = ctx.currentTime;
+      const cur = Math.max(0.0001, prev.master.gain.value || 0.0001);
+      prev.master.gain.cancelScheduledValues(now);
+      prev.master.gain.setValueAtTime(cur, now);
+      prev.master.gain.linearRampToValueAtTime(0.0001, now + 0.025);
+      const stopAt = now + 0.03;
+      for (const node of prev.nodes) {
+        try { node.stop(stopAt); } catch { /* already stopped */ }
+      }
+    } catch {
+      // Ignore audio cleanup errors
+    }
+  }
+
   function playTone(midi, duration = 0.85, gainScale = 1) {
     try {
       const ctx = ensureAudio();
       if (!ctx) return;
+      stopActiveVoice(ctx);
       const now = ctx.currentTime;
       const freq = noteFrequency(midi);
       const master = ctx.createGain();
@@ -197,6 +218,11 @@
       const stopAt = now + duration + 0.03;
       osc1.start(now); osc2.start(now); osc3.start(now); lfo.start(now); noise.start(now);
       osc1.stop(stopAt); osc2.stop(stopAt); osc3.stop(stopAt); lfo.stop(stopAt);
+      const voice = { master, nodes: [osc1, osc2, osc3, lfo, noise] };
+      activeVoice = voice;
+      osc1.onended = () => {
+        if (activeVoice === voice) activeVoice = null;
+      };
     } catch {
       // Audio playback errors must never interrupt visual interaction.
     }
@@ -236,9 +262,24 @@
     const el = document.getElementById('toast');
     if (!el) return;
     el.textContent = text;
+    try {
+      if (typeof el.showPopover === 'function') {
+        if (el.matches(':popover-open')) el.hidePopover();
+        el.showPopover();
+      }
+    } catch {
+      // Fallback for browsers without Popover API
+    }
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('show');
+      try {
+        if (typeof el.hidePopover === 'function' && el.matches(':popover-open')) el.hidePopover();
+      } catch {
+        // Ignore
+      }
+    }, 1800);
   }
 
   function svgEl(tag, attrs = {}) {
@@ -421,8 +462,8 @@
         'aria-label': `#${meta.index}: ${stateLabel(val)}`
       });
 
-      // Invisible generous touch hit target (>= 44px equivalent)
-      g.append(svgEl('circle', { cx, cy, r: isThumb ? 28 : 22, class: 'hole-hit' }));
+      // Invisible generous touch hit target (>= 44px even at mobile compact scale)
+      g.append(svgEl('circle', { cx, cy, r: isThumb ? 33 : 31, class: 'hole-hit' }));
       g.append(svgEl('circle', { cx, cy, r: isThumb ? 20 : 16.5, class: 'hole-focus' }));
 
       if (meta.double) {
@@ -549,6 +590,17 @@
     }
   }
 
+  function renderEnharmonicBtn() {
+    const btn = document.getElementById('enharmonicBtn');
+    if (!btn) return;
+    const isLocked = state.accPref !== 'auto';
+    btn.textContent = state.accPref === 'sharp' ? '♯' : state.accPref === 'flat' ? '♭' : '♯ / ♭';
+    btn.setAttribute('aria-pressed', isLocked ? 'true' : 'false');
+    const modeName = state.accPref === 'sharp' ? '♯' : state.accPref === 'flat' ? '♭' : dict().auto;
+    btn.setAttribute('aria-label', `${dict().enharmonicToggle}: ${modeName}`);
+    btn.title = `${dict().enharmonicToggle}: ${modeName}`;
+  }
+
   function renderExploreReadout() {
     const t = dict();
     const matched = findNotesByFingering(state.holes, state.system);
@@ -556,6 +608,7 @@
     const customHint = document.getElementById('customHint');
     const diffBadge = document.getElementById('diffBadge');
     const examBadge = document.getElementById('examBadge');
+    const playBtn = document.getElementById('playBtn');
 
     if (note) {
       const pitch = formatPitch(note, state.accPref);
@@ -566,6 +619,7 @@
       diffBadge.hidden = !note.diff;
       examBadge.hidden = !note.exam;
       customHint.hidden = true;
+      if (playBtn) playBtn.disabled = false;
       renderStaff(document.getElementById('staffSvg'), note);
     } else {
       document.getElementById('noteName').textContent = '—';
@@ -575,8 +629,10 @@
       diffBadge.hidden = true;
       examBadge.hidden = true;
       customHint.hidden = false;
+      if (playBtn) playBtn.disabled = true;
       renderStaff(document.getElementById('staffSvg'), null);
     }
+    renderEnharmonicBtn();
     renderNoteButtons();
   }
 
@@ -660,11 +716,12 @@
       fb.className = 'quiz-feedback is-ok';
       state.quizHintHole = -1;
     } else {
-      const first = diffs[0];
-      state.quizHintHole = first.index;
+      const curIdx = diffs.findIndex(d => d.index === state.quizHintHole);
+      const nextDiff = diffs[(curIdx + 1) % diffs.length];
+      state.quizHintHole = nextDiff.index;
       fb.textContent = t.quizHintMsg
-        .replace('{n}', String(first.index))
-        .replace('{action}', actionWord(first.expected));
+        .replace('{n}', String(nextDiff.index))
+        .replace('{action}', actionWord(nextDiff.expected));
       fb.className = 'quiz-feedback';
     }
     renderRecorder();
@@ -769,25 +826,41 @@
     return `${base}#${params.toString()}`;
   }
 
+  function buildShareText() {
+    const t = dict();
+    const sysLabel = state.system === 'german' ? t.german : t.baroque;
+    const note = resolveNote(state.mode === 'quiz' ? state.quizTargetId : state.noteId);
+    const pitch = note ? formatPitch(note, state.accPref) : null;
+    const modeTag = state.mode === 'quiz' ? ` · ${t.modeQuiz}` : '';
+    const notePart = pitch ? ` — ${pitch.name} (${pitch.solfege})` : '';
+    return {
+      text: `${t.appTitle} · ${sysLabel}${modeTag}${notePart}`,
+      noteName: pitch ? pitch.name : ''
+    };
+  }
+
   async function handleShare() {
     const url = buildShareUrl();
     const title = dict().appTitle;
+    const { text, noteName } = buildShareText();
+    const copiedMsg = noteName ? `${dict().copied} (${noteName})` : dict().copied;
     if (navigator.share) {
       try {
-        await navigator.share({ title, url });
+        await navigator.share({ title, text, url });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
       }
     }
+    const payload = `${text}\n${url}`;
     try {
-      await navigator.clipboard.writeText(url);
-      showToast(dict().copied);
+      await navigator.clipboard.writeText(payload);
+      showToast(copiedMsg);
     } catch {
-      // Fallback copy via temporary input
+      // Fallback copy via temporary textarea
       try {
-        const tmp = document.createElement('input');
-        tmp.value = url;
+        const tmp = document.createElement('textarea');
+        tmp.value = payload;
         tmp.setAttribute('readonly', '');
         tmp.style.position = 'fixed';
         tmp.style.opacity = '0';
@@ -795,7 +868,7 @@
         tmp.select();
         document.execCommand('copy');
         tmp.remove();
-        showToast(dict().copied);
+        showToast(copiedMsg);
       } catch {
         showToast(dict().copyFailed);
       }
@@ -854,6 +927,7 @@
     });
 
     document.getElementById('modeExplore').addEventListener('click', () => {
+      if (state.mode === 'explore') return;
       state.mode = 'explore';
       const n = resolveNote(state.noteId);
       if (n) state.holes = n[state.system].slice();
@@ -861,6 +935,7 @@
     });
 
     document.getElementById('modeQuiz').addEventListener('click', () => {
+      if (state.mode === 'quiz') return;
       state.mode = 'quiz';
       pickNextQuizNote('');
     });
@@ -881,14 +956,15 @@
 
     document.getElementById('playBtn').addEventListener('click', () => {
       const matched = findNotesByFingering(state.holes, state.system);
-      const target = matched[0] || resolveNote(state.noteId);
-      if (target) playTone(target.midi, 0.9);
+      if (matched[0]) playTone(matched[0].midi, 0.9);
     });
 
     document.getElementById('enharmonicBtn').addEventListener('click', () => {
-      state.accPref = state.accPref === 'sharp' ? 'flat' : 'sharp';
+      state.accPref = state.accPref === 'auto' ? 'sharp' : state.accPref === 'sharp' ? 'flat' : 'auto';
       saveState();
       renderAll();
+      const modeName = state.accPref === 'sharp' ? '♯' : state.accPref === 'flat' ? '♭' : dict().auto;
+      showToast(`${dict().enharmonicToggle}: ${modeName}`);
     });
 
     document.getElementById('prevNoteBtn').addEventListener('click', () => stepNote(-1));
@@ -927,6 +1003,19 @@
           e.preventDefault();
           const matched = findNotesByFingering(state.holes, state.system);
           if (matched[0]) playTone(matched[0].midi, 0.9);
+        }
+      } else if (state.mode === 'quiz') {
+        if (e.key >= '0' && e.key <= '7') {
+          e.preventDefault();
+          onHoleToggle(Number(e.key));
+        } else if (e.key === ' ' && tag !== 'BUTTON' && e.target?.getAttribute?.('role') !== 'button') {
+          e.preventDefault();
+          const n = resolveNote(state.quizTargetId);
+          if (n) playTone(n.midi, 0.9);
+        } else if (e.key === 'Enter' && tag !== 'BUTTON' && e.target?.getAttribute?.('role') !== 'button') {
+          e.preventDefault();
+          if (state.quizSolved) pickNextQuizNote(state.quizTargetId);
+          else checkQuizAnswer();
         }
       }
     });

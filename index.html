@@ -37,7 +37,6 @@
         <small id="version" class="version-credit" dir="ltr"></small>
       </div>
       <div class="topbar-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -68,7 +67,7 @@
     <section class="workspace" aria-label="Recorder workbench">
       <div class="card recorder-panel" dir="ltr">
         <div class="recorder-stage" id="recorderStage">
-          <svg id="recorderSvg" viewBox="0 0 240 580" role="img" aria-label="8-hole wooden soprano recorder">
+          <svg id="recorderSvg" viewBox="14 14 212 544" role="img" aria-label="8-hole wooden soprano recorder">
             <defs>
               <linearGradient id="woodBody" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#ebd2ab"/>
@@ -178,7 +177,7 @@
                   </svg>
                   <span data-text="play">Play tone</span>
                 </button>
-                <button id="enharmonicBtn" type="button" class="chip-btn" data-aria-label="enharmonicToggle">♯ / ♭</button>
+                <button id="enharmonicBtn" type="button" class="chip-btn" aria-pressed="false" data-aria-label="enharmonicToggle">♯ / ♭</button>
                 <button id="prevNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="prevNote">‹</button>
                 <button id="nextNoteBtn" type="button" class="chip-btn step-btn" data-aria-label="nextNote">›</button>
               </div>
@@ -193,6 +192,10 @@
             <div class="picker-group">
               <div class="picker-title" data-text="accidentalNotes">Sharps &amp; flats</div>
               <div id="accidentalKeys" class="note-grid" dir="ltr"></div>
+            </div>
+            <div class="picker-legend" aria-label="Legend">
+              <span class="legend-item"><span class="legend-dot" aria-hidden="true"></span><span data-text="diffBadge">Baroque ≠ German</span></span>
+              <span class="legend-item"><span class="legend-bar" aria-hidden="true"></span><span data-text="examMark">Common exam note</span></span>
             </div>
           </div>
         </div>
@@ -242,13 +245,17 @@
     </section>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <dialog aria-labelledby="guide">
     <form method="dialog">
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <div class="dialog-lang">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
     <div class="help-body">
       <h3 data-text="helpIntroTitle">Check your recorder stamp</h3>
       <p data-rich="helpIntro"></p>
